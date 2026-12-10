@@ -10,7 +10,8 @@ tag_figure(
   mode = "none",
   min_cells = 20L,
   trigger_share = 0.05,
-  bg_style = umap_backgrounds$sand
+  highlight_colour = "#B5A68C",
+  highlight_name = "darker sand"
 )
 }
 \arguments{
@@ -20,7 +21,8 @@ tag_figure(
 
 \item{mode, min_cells, trigger_share}{Passed to \code{\link[=choose_islands]{choose_islands()}}.}
 
-\item{bg_style}{Passed to \code{\link[=add_island_tags]{add_island_tags()}}.}
+\item{highlight_colour, highlight_name}{Colour of tagged clusters (\code{\link[=add_island_tags]{add_island_tags()}}) and its name in the caption
+(\code{\link[=island_tags]{island_tags()}}).}
 }
 \value{
 \verb{list(panels = tagged ggplots, key = caption key or "")}.

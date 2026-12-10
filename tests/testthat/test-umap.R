@@ -37,8 +37,7 @@ test_that("auto tags fire on a chunk on another lineage's island, not on a trail
   trail <- data.frame(umap_1 = seq(-1, 1, length.out = 15), umap_2 = rep(8, 15), label = "Mesothelial_cells")
   q <- rbind(q, trail)
   isl <- reference_islands(ref)
-  ch <- choose_islands(q, "label", query_islands(q, ref, isl), isl, mode = "auto",
-                       lineage = stats::setNames(st$lineage, st$label))
+  ch <- choose_islands(q, "label", ref, isl, st, mode = "auto")
   expect_setequal(ch, c("Carcinoma_cells#1", "Mesothelial_cells#1"))
   tg <- island_tags(ch, st)
   expect_match(tg$key, "5% or more.*another lineage\\.\nCell types - A: Mesothelial Cells, B: Carcinoma Cells\\.$")
@@ -98,7 +97,8 @@ test_that("choose_islands copes with NA labels", {
   q <- rbind(make_cells(900, c(0, 0), "Mesothelial_cells"), make_cells(100, c(8, 0), "Mesothelial_cells"),
              make_cells(50, c(8, 0), NA))
   isl <- reference_islands(ref)
-  expect_setequal(choose_islands(q, "label", query_islands(q, ref, isl), isl, mode = "auto"),
+  st <- read_label_style(system.file("extdata", "label_style_example.tsv", package = "pirlyplots"))
+  expect_setequal(choose_islands(q, "label", ref, isl, st, mode = "auto"),
                   c("Carcinoma_cells#1", "Mesothelial_cells#1"))
 })
 
@@ -109,4 +109,19 @@ test_that("density_groups gives a border point its nearest core's group", {
   g <- density_groups(xy, eps = 1, min_pts = 40)
   expect_equal(g[51], g[1])
   expect_true(g[1] > 0)
+})
+
+test_that("an island embedded in the label's own island does not trigger; grey tiers never do", {
+  skip_if_not_installed("RANN"); skip_if_not_installed("igraph")
+  set.seed(6)
+  st <- read_label_style(system.file("extdata", "label_style_example.tsv", package = "pirlyplots"))
+  big <- transform(make_cells(2000, c(0, 0), "x"), umap_1 = stats::runif(2000, -4, 4), umap_2 = stats::runif(2000, -4, 4),
+                   label_main = "Carcinoma_cells")
+  small <- transform(make_cells(100, c(1, 1), "x"), label_main = "Mesothelial_cells")
+  ref <- rbind(big, small)[, c("umap_1", "umap_2", "label_main")]
+  isl <- reference_islands(ref)
+  q <- rbind(make_cells(900, c(-2, -2), "Carcinoma_cells"), make_cells(200, c(1, 1), "Carcinoma_cells"),
+             make_cells(300, c(1, 1), "Excluded"))
+  expect_length(choose_islands(q, "label", ref, isl, st, mode = "auto"), 0)
+  expect_true(length(choose_islands(q, "label", ref, isl, st, mode = "auto", embed_size = 0)) > 0)
 })

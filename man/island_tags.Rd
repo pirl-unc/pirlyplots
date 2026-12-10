@@ -9,7 +9,8 @@ island_tags(
   style,
   key_prefix = NULL,
   mode = "auto",
-  trigger_share = 0.05
+  trigger_share = 0.05,
+  highlight_name = "darker sand"
 )
 }
 \arguments{
@@ -21,6 +22,8 @@ island_tags(
 rule when \code{mode} includes \code{"auto"}.}
 
 \item{mode, trigger_share}{As passed to \code{\link[=choose_islands]{choose_islands()}}, for the default \code{key_prefix}.}
+
+\item{highlight_name}{How the caption names the highlight colour of tagged clusters.}
 }
 \value{
 \verb{list(tags = data frame (island, label, tag as plotmath), key = caption text or "")}. With the default

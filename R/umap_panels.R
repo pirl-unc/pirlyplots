@@ -79,7 +79,7 @@ on_plot_labels <- function(x, y, label, colour, size) {
 #'
 #' * Cells are drawn by the style table's `draw_layer` (lower first), in random order within a layer, or with
 #'   `order = "size"` larger labels first so rare labels are drawn on top.
-#' * `faint_labels` are drawn at alpha 0.3 (others 0.7); `unnamed_labels` get no on-plot name.
+#' * Grey tiers of the style table (lineage `other`) are drawn at alpha 0.3 (others 0.7) and get no on-plot name.
 #' * The background is drawn with `bg_style` (see [umap_backgrounds]) and has its own legend entry.
 #' * The legend comes from an invisible layer holding every level, so each panel of a figure built with the same
 #'   `all_labels` has an identical legend (patchwork then collects one).
@@ -100,7 +100,6 @@ on_plot_labels <- function(x, y, label, colour, size) {
 #' @param order `"random"` or `"size"` (see above).
 #' @param bg_size Background point size.
 #' @param label_text_size On-plot text size (ggplot2 size units).
-#' @param faint_labels,unnamed_labels Labels drawn faint, and labels without on-plot names.
 #' @param legend_title,reference_name Legend title, and the legend name of the background.
 #' @return A ggplot; its attribute `on_plot_labels` holds the on-plot names, so [add_island_tags()] can place tags
 #'   in the same repelled layer.
@@ -109,18 +108,17 @@ umap_label_panel <- function(d, label_clm, style, title, theme_obj = standard_th
                              limits = NULL, point_size = 0.3, min_label_cells = 20L, all_labels = NULL,
                              bg_style = umap_backgrounds$sand, order = c("random", "size"), bg_size = 0.35,
                              label_text_size = (2.3 * ggplot2::.pt - 1) / ggplot2::.pt,
-                             faint_labels = c("QC_removed", "Excluded"),
-                             unnamed_labels = c("QC_removed", "Suspect", "Excluded"),
                              legend_title = "Label", reference_name = "Reference Cells") {
   order <- match.arg(order)
   st <- style_for(style, if (is.null(all_labels)) d[[label_clm]] else all_labels)
   d$.lab <- factor(as.character(d[[label_clm]]), levels = st$label)
-  d$.alpha <- ifelse(d$.lab %in% faint_labels, 0.3, 0.7)
+  grey <- st$label[st$lineage %in% "other"]
+  d$.alpha <- ifelse(d$.lab %in% grey, 0.3, 0.7)
   d <- d[sample(nrow(d)), ]
   size_key <- if (order == "size") -as.numeric(table(d$.lab)[as.character(d$.lab)]) else rep(0, nrow(d))
   d <- d[order(st$draw_layer[match(as.character(d$.lab), st$label)], size_key), ]
   med <- label_medians(d, ".lab")
-  med <- med[med$n >= min_label_cells & !med$label %in% unnamed_labels, ]
+  med <- med[med$n >= min_label_cells & !med$label %in% grey, ]
   i <- match(med$label, st$label)
   lab <- data.frame(umap_1 = med$umap_1, umap_2 = med$umap_2,
                     label = plotmath_string(paste0(st$display[i], if (show_counts)

@@ -20,3 +20,10 @@
   same results.
 * `plot_text_theme()` (and so `standard_theme()`): captions are plain, not bold.
 * colorspace moved from Suggests to Imports (needed by `umap_label_panel()`).
+* `tile_text_color()` picks black or white by the higher contrast ratio (`threshold` keeps the old fixed rule).
+* Grey tiers come from the style table (lineage `other`): drawn faint, unnamed, never trigger tags. Removed:
+  `umap_label_panel(faint_labels, unnamed_labels)`, `choose_islands(ignore, lineage)`, the unused `bg_style` of
+  `add_island_tags()` and `tag_figure()`. Labels missing from the style table get lineage `unlisted`.
+* `choose_islands()` takes `ref` and `style` (computes the cell islands itself) and skips islands embedded in the
+  data label's own island (`embed_size`, `embed_share`, `embed_r`). `tag_figure()` gains `highlight_colour` and
+  `highlight_name` (named in the caption).

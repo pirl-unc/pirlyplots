@@ -7,16 +7,18 @@
 choose_islands(
   query,
   label_clm,
-  q_islands,
+  ref,
   islands,
+  style,
   mode = "none",
   min_cells = 20L,
   min_share = 0.02,
-  lineage = NULL,
+  trigger_share = 0.05,
   dense_n = 10L,
   dense_r = 1,
-  trigger_share = 0.05,
-  ignore = c("Excluded", "QC_removed", "Suspect", "pruned", "Unmapped")
+  embed_size = 0.1,
+  embed_share = 0.5,
+  embed_r = 1
 )
 }
 \arguments{
@@ -24,18 +26,17 @@ choose_islands(
 
 \item{label_clm}{Name of the label column.}
 
-\item{q_islands}{Output of \code{\link[=query_islands]{query_islands()}}.}
+\item{ref}{Reference cells (\code{umap_1}, \code{umap_2}, \code{label_main}).}
 
-\item{islands}{Output of \code{\link[=reference_islands]{reference_islands()}}.}
+\item{islands}{Output of \code{\link[=reference_islands]{reference_islands()}} for \code{ref}.}
+
+\item{style}{A table from \code{\link[=read_label_style]{read_label_style()}} (lineages and grey tiers).}
 
 \item{mode}{See above.}
 
 \item{min_cells, min_share, trigger_share, dense_n, dense_r}{Thresholds (see above).}
 
-\item{lineage}{Named vector label -> lineage (for example from the style table); \code{NULL} treats each label as its
-own lineage.}
-
-\item{ignore}{Data labels never counted (grey tiers).}
+\item{embed_size, embed_share, embed_r}{Embedded-island test (see above).}
 }
 \value{
 Island ids to tag.
@@ -46,10 +47,15 @@ Island ids to tag.
 \details{
 \itemize{
 \item \code{auto}: only data cells in a dense patch of their own label count (at least \code{dense_n} cells of the label within
-\code{dense_r}). A label's chunks are the islands holding at least \verb{max(min_cells, min_share x its cells)} such
-cells. When a chunk of at least \code{trigger_share} of the label's cells sits on an island of another lineage (one
-colour landing somewhere clearly different from the rest), that island and every reference island of the
-label's own type are tagged. Chunks within a lineage do not trigger.
+\code{dense_r}), and grey tiers of the style table (lineage \code{other}) never count. A label's chunks are the islands
+holding at least \verb{max(min_cells, min_share x its cells)} such cells. When a chunk of at least \code{trigger_share} of
+the label's cells sits on an island of another lineage (one colour landing somewhere clearly different from the
+rest), that island and every reference island of the label's own type are tagged. Chunks within a lineage do not
+trigger, nor do islands embedded in one of the label's own islands (see below).
 \item Named labels: every island of that label holding at least \code{min_cells} data cells, or its largest island.
 }
+
+An island is embedded in an island of the data label's own type when it is smaller than \code{embed_size} times that
+island and at least \code{embed_share} of its cells lie within \code{embed_r} of it: data cells landing there sit inside
+their own type's cluster, so they are not "somewhere clearly different".
 }

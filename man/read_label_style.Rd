@@ -19,12 +19,13 @@ starting with \verb{#} are comments (hex colours are not, so \code{comment.char}
 \itemize{
 \item \code{label}: the value in the data;
 \item \code{display}: the name shown in legends and on-plot labels;
-\item \code{lineage}: a grouping of labels (for example lymphoid, myeloid); labels in no group use \code{other};
+\item \code{lineage}: a grouping of labels (for example lymphoid, myeloid). \code{other} marks grey tiers (no label, removed by
+QC and similar): they are drawn first and faint, get no on-plot name, and never trigger reference-cluster tags;
 \item \code{order}: legend order (integer);
 \item \code{colour_multi}: colour when labels of several lineages share a plot;
 \item \code{colour_single}: colour when one lineage fills the plot;
 \item \code{draw_layer} (optional): drawing order, lower layers first (underneath), random order within a layer. When
-absent: 1 for \code{QC_removed}, 2 for other \code{other}-lineage labels, 3 for the rest.
+absent: 1 for grey tiers, 2 for the rest.
 }
 }
 \details{

@@ -9,7 +9,6 @@ add_island_tags(
   ref,
   islands,
   tags,
-  bg_style = umap_backgrounds$sand,
   bg_size = 0.35,
   alpha = 0.6,
   tag_size = 3.2,
@@ -23,8 +22,6 @@ add_island_tags(
 \item{ref, islands}{Reference cells and their islands.}
 
 \item{tags}{Rows of \code{\link[=island_tags]{island_tags()}}\verb{$tags} for this panel.}
-
-\item{bg_style}{Unused; kept for a matching call signature with \code{\link[=umap_label_panel]{umap_label_panel()}}.}
 
 \item{bg_size, alpha, highlight_colour}{Point size, alpha and colour of highlighted reference cells.}
 

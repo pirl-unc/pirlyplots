@@ -8,8 +8,8 @@
 #' * `p_tier_levels`, `p_tier_col`, `p_tier_text_col`: an ordinal ramp for p-value tiers and the label text colour on
 #'   each tier.
 #' * `q_tier_levels`, `q_tier_col`: the same ramp for BH q tiers, plus "Not in BH Family".
-#' * `tile_text_color(fill_hex, threshold = 0.5)`: black or white text for a fill, by relative luminance (a starting
-#'   point, not calibrated beyond the p-value ramp).
+#' * `tile_text_color(fill_hex, threshold = NULL)`: black or white text for a fill, whichever has the higher WCAG
+#'   contrast ratio with it; with `threshold`, black when the fill's relative luminance is above it.
 #'
 #' Origin: SingleCell_Pleural_Analysis (`project_colors.R`, generic parts only), via the lab's shared plotting folder
 #' (2026-11-16); there it was an environment, here a list with the same names.
@@ -54,8 +54,7 @@ shared_colors <- local({
   p_tier_levels <- c("p < 0.05", "p < 0.1", "p < 0.2", "p >= 0.2", "Not Tested")
   p_tier_col    <- stats::setNames(c("#7a0610", "#e8412f", "#fc9272", "grey85", "grey97"), p_tier_levels)
 
-  # Label text per tier, set by hand: tile_text_color() puts white on the p < 0.2 tile, which needs black, and a new
-  # global threshold would have to be re-checked against every other ramp.
+  # Label text per tier, set by hand (2026-07-27) when tile_text_color() used a fixed luminance threshold.
   p_tier_text_col <- stats::setNames(c("white", "white", "black", "black", "black"), p_tier_levels)
 
   # BH q tiers on the same ramp, plus "Not in BH Family" (reported with a nominal p but outside the multiple-testing
@@ -63,10 +62,12 @@ shared_colors <- local({
   q_tier_levels <- c("q < 0.05", "q < 0.1", "q < 0.2", "q >= 0.2", "Not Tested", "Not in BH Family")
   q_tier_col    <- stats::setNames(c(unname(p_tier_col), "white"), q_tier_levels)
 
-  # Black or white text for a fill by relative luminance: a single-colour heuristic, not the WCAG contrast ratio.
-  # The threshold is a starting point, not calibrated (it under-calls black on the p-tier ramp, see p_tier_text_col).
-  tile_text_color <- function(fill_hex, threshold = 0.5) {
-    ifelse(relative_luminance(fill_hex) > threshold, "black", "white")
+  # Black or white text for a fill: the higher WCAG contrast ratio (black wins above relative luminance ~0.18). The
+  # old fixed threshold of 0.5 put white text on mid-tone fills; `threshold` keeps that rule available.
+  tile_text_color <- function(fill_hex, threshold = NULL) {
+    lum <- relative_luminance(fill_hex)
+    black <- if (is.null(threshold)) (lum + 0.05) / 0.05 >= 1.05 / (lum + 0.05) else lum > threshold
+    ifelse(black, "black", "white")
   }
 
   list(okabe_ito_8 = okabe_ito_8, family_shade_palette = family_shade_palette, diverging_puor = diverging_puor,

@@ -41,6 +41,8 @@ test_that("style_for appends unknown labels to a table with extra columns", {
 
 test_that("tile_text_color picks black on light fills and white on dark ones", {
   expect_equal(shared_colors$tile_text_color(c("#000000", "#FFFFFF", "#7a0610")), c("white", "black", "white"))
+  expect_equal(shared_colors$tile_text_color(c("#E69F00", "#56B4E9")), c("black", "black"))   # mid-tones: black
+  expect_equal(shared_colors$tile_text_color("#E69F00", threshold = 0.5), "white")
 })
 
 test_that("paginate_panels sizes pages from the panel size", {
@@ -67,4 +69,11 @@ test_that("reference_page loads current bullets for any area tag and keeps every
   one <- reference_page$page(refs, 11, 8.5, discussion = "A.<br><br>B.")
   two <- reference_page$page(refs, 11, 8.5, discussion = c("A.<br><br>B.", "C."))
   expect_equal(length(two), length(one) + 1L)
+})
+
+test_that("grey tiers come from lineage other; unlisted labels are not grey tiers", {
+  st <- read_label_style(system.file("extdata", "label_style_example.tsv", package = "pirlyplots"))
+  expect_true(all(c("Excluded", "QC_removed") %in% pirlyplots:::grey_labels(st)))
+  s <- style_for(st, c("T_cells", "New_type"))
+  expect_equal(s$lineage[s$label == "New_type"], "unlisted")
 })

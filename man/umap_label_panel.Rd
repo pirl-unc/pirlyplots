@@ -20,8 +20,6 @@ umap_label_panel(
   order = c("random", "size"),
   bg_size = 0.35,
   label_text_size = (2.3 * ggplot2::.pt - 1)/ggplot2::.pt,
-  faint_labels = c("QC_removed", "Excluded"),
-  unnamed_labels = c("QC_removed", "Suspect", "Excluded"),
   legend_title = "Label",
   reference_name = "Reference Cells"
 )
@@ -57,8 +55,6 @@ umap_label_panel(
 
 \item{label_text_size}{On-plot text size (ggplot2 size units).}
 
-\item{faint_labels, unnamed_labels}{Labels drawn faint, and labels without on-plot names.}
-
 \item{legend_title, reference_name}{Legend title, and the legend name of the background.}
 }
 \value{
@@ -73,7 +69,7 @@ with a label style table, each label named at its median with its cell count, an
 \itemize{
 \item Cells are drawn by the style table's \code{draw_layer} (lower first), in random order within a layer, or with
 \code{order = "size"} larger labels first so rare labels are drawn on top.
-\item \code{faint_labels} are drawn at alpha 0.3 (others 0.7); \code{unnamed_labels} get no on-plot name.
+\item Grey tiers of the style table (lineage \code{other}) are drawn at alpha 0.3 (others 0.7) and get no on-plot name.
 \item The background is drawn with \code{bg_style} (see \link{umap_backgrounds}) and has its own legend entry.
 \item The legend comes from an invisible layer holding every level, so each panel of a figure built with the same
 \code{all_labels} has an identical legend (patchwork then collects one).

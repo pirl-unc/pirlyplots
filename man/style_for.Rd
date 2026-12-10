@@ -19,6 +19,6 @@ The style rows, in legend order, with a \code{colour} column.
 }
 \description{
 Listed labels in table order; labels missing from the table are appended with their name (underscores as spaces),
-a grey and drawing layer 3, so a new label never stops a figure. The \code{colour} column is \code{colour_single} when every
+a grey, lineage \code{unlisted} (not a grey tier) and the top drawing layer, so a new label never stops a figure. The \code{colour} column is \code{colour_single} when every
 listed label shown belongs to one lineage group, otherwise \code{colour_multi}.
 }

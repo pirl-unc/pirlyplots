@@ -89,46 +89,59 @@ query_islands <- function(query, ref, islands, k = 10L, min_share = 0.6) {
 #' `mode`: `"none"`, `"auto"`, reference labels, or `"auto"` plus labels.
 #'
 #' * `auto`: only data cells in a dense patch of their own label count (at least `dense_n` cells of the label within
-#'   `dense_r`). A label's chunks are the islands holding at least `max(min_cells, min_share x its cells)` such
-#'   cells. When a chunk of at least `trigger_share` of the label's cells sits on an island of another lineage (one
-#'   colour landing somewhere clearly different from the rest), that island and every reference island of the
-#'   label's own type are tagged. Chunks within a lineage do not trigger.
+#'   `dense_r`), and grey tiers of the style table (lineage `other`) never count. A label's chunks are the islands
+#'   holding at least `max(min_cells, min_share x its cells)` such cells. When a chunk of at least `trigger_share` of
+#'   the label's cells sits on an island of another lineage (one colour landing somewhere clearly different from the
+#'   rest), that island and every reference island of the label's own type are tagged. Chunks within a lineage do not
+#'   trigger, nor do islands embedded in one of the label's own islands (see below).
 #' * Named labels: every island of that label holding at least `min_cells` data cells, or its largest island.
+#'
+#' An island is embedded in an island of the data label's own type when it is smaller than `embed_size` times that
+#' island and at least `embed_share` of its cells lie within `embed_r` of it: data cells landing there sit inside
+#' their own type's cluster, so they are not "somewhere clearly different".
 #'
 #' @param query Data cells with `umap_1`, `umap_2` and the label column.
 #' @param label_clm Name of the label column.
-#' @param q_islands Output of [query_islands()].
-#' @param islands Output of [reference_islands()].
+#' @param ref Reference cells (`umap_1`, `umap_2`, `label_main`).
+#' @param islands Output of [reference_islands()] for `ref`.
+#' @param style A table from [read_label_style()] (lineages and grey tiers).
 #' @param mode See above.
 #' @param min_cells,min_share,trigger_share,dense_n,dense_r Thresholds (see above).
-#' @param lineage Named vector label -> lineage (for example from the style table); `NULL` treats each label as its
-#'   own lineage.
-#' @param ignore Data labels never counted (grey tiers).
+#' @param embed_size,embed_share,embed_r Embedded-island test (see above).
 #' @return Island ids to tag.
 #' @export
-choose_islands <- function(query, label_clm, q_islands, islands, mode = "none", min_cells = 20L, min_share = 0.02,
-                           lineage = NULL, dense_n = 10L, dense_r = 1, trigger_share = 0.05,
-                           ignore = c("Excluded", "QC_removed", "Suspect", "pruned", "Unmapped")) {
+choose_islands <- function(query, label_clm, ref, islands, style, mode = "none", min_cells = 20L, min_share = 0.02,
+                           trigger_share = 0.05, dense_n = 10L, dense_r = 1, embed_size = 0.1, embed_share = 0.5,
+                           embed_r = 1) {
   if (identical(mode, "none") || !length(mode)) return(character(0))
   need_pkgs("RANN", "choose_islands")
-  out <- character(0)
+  labs <- query[[label_clm]]
+  q_islands <- query_islands(query, ref, islands)
   dense <- rep(FALSE, nrow(query))
-  for (l in unique(query[[label_clm]])) {
-    i <- which(query[[label_clm]] == l); if (length(i) <= dense_n) next
+  for (l in unique(labs)) {
+    i <- which(labs == l); if (length(i) <= dense_n) next
     xy <- as.matrix(query[i, c("umap_1", "umap_2")])
     # dense: the (dense_n + 1)-th nearest cell of the label (self included) lies within dense_r
     dense[i] <- RANN::nn2(xy, xy, k = dense_n + 1L)$nn.dists[, dense_n + 1L] <= dense_r
   }
-  keep <- !query[[label_clm]] %in% ignore & !is.na(q_islands) & dense
-  tab <- table(query[[label_clm]][keep], q_islands[keep])
-  n_all <- table(query[[label_clm]])
-  lin_of <- function(x) if (is.null(lineage) || is.na(lineage[x])) x else lineage[[x]]
+  keep <- !labs %in% grey_labels(style) & !is.na(q_islands) & dense
+  tab <- table(labs[keep], q_islands[keep])
+  n_all <- table(labs)
+  lineage <- stats::setNames(style$lineage, style$label)
+  lin_of <- function(x) if (is.na(lineage[x])) x else lineage[[x]]
+  xy_of <- function(id) as.matrix(ref[islands %in% id, c("umap_1", "umap_2")])
+  embedded <- function(id, own) any(vapply(own, function(w) {
+    a <- xy_of(id); b <- xy_of(w)
+    nrow(a) < embed_size * nrow(b) && mean(RANN::nn2(b, a, k = 1)$nn.dists[, 1] <= embed_r) >= embed_share
+  }, logical(1)))
+  out <- character(0)
   if ("auto" %in% mode) for (l in rownames(tab)) {
     n_l <- n_all[[l]]
     cnt <- tab[l, ]; hit <- names(cnt)[cnt >= max(min_cells, min_share * n_l)]
     off <- hit[vapply(island_label(hit), lin_of, "") != lin_of(l) & cnt[hit] >= trigger_share * n_l]
-    if (!length(off)) next
-    out <- c(out, off, islands_of(islands, l))
+    own <- islands_of(islands, l)
+    off <- off[!vapply(off, embedded, logical(1), own = own)]
+    if (length(off)) out <- c(out, off, own)
   }
   for (l in setdiff(mode, "auto")) {
     own <- islands_of(islands, l)
@@ -150,13 +163,15 @@ choose_islands <- function(query, label_clm, q_islands, islands, mode = "none", 
 #' @param key_prefix Text before the key; `NULL` builds it from `mode` and `trigger_share`, stating the automatic
 #'   rule when `mode` includes `"auto"`.
 #' @param mode,trigger_share As passed to [choose_islands()], for the default `key_prefix`.
+#' @param highlight_name How the caption names the highlight colour of tagged clusters.
 #' @return `list(tags = data frame (island, label, tag as plotmath), key = caption text or "")`. With the default
 #'   prefix the key has two lines (rule, then letters); wrap each line separately.
 #' @export
-island_tags <- function(chosen, style, key_prefix = NULL, mode = "auto", trigger_share = 0.05) {
+island_tags <- function(chosen, style, key_prefix = NULL, mode = "auto", trigger_share = 0.05,
+                        highlight_name = "darker sand") {
   if (is.null(key_prefix)) key_prefix <- paste0(if ("auto" %in% mode) sprintf(paste0(
-    "The reference clusters in darker sand color are labelled because %s%% or more of the sample's cells of that type ",
-    "fall on a reference cluster from another lineage.\n"), format(100 * trigger_share)), "Cell types - ")
+    "The reference clusters in %s color are labelled because %s%% or more of the sample's cells of that type ",
+    "fall on a reference cluster from another lineage.\n"), highlight_name, format(100 * trigger_share)), "Cell types - ")
   if (!length(chosen)) return(list(tags = data.frame(island = character(0), label = character(0), tag = character(0)), key = ""))
   lab <- island_label(chosen); k <- as.integer(sub("^.*#", "", chosen))
   st <- style_for(style, lab); st <- st[st$label %in% lab, ]; labs <- st$label
@@ -180,12 +195,11 @@ island_tags <- function(chosen, style, key_prefix = NULL, mode = "auto", trigger
 #' @param g A panel from [umap_label_panel()].
 #' @param ref,islands Reference cells and their islands.
 #' @param tags Rows of [island_tags()]`$tags` for this panel.
-#' @param bg_style Unused; kept for a matching call signature with [umap_label_panel()].
 #' @param bg_size,alpha,highlight_colour Point size, alpha and colour of highlighted reference cells.
 #' @param tag_size,tag_colour Tag text size and colour.
 #' @return The panel with tags.
 #' @export
-add_island_tags <- function(g, ref, islands, tags, bg_style = umap_backgrounds$sand, bg_size = 0.35, alpha = 0.6,
+add_island_tags <- function(g, ref, islands, tags, bg_size = 0.35, alpha = 0.6,
                             tag_size = 3.2, highlight_colour = "#B5A68C", tag_colour = "grey20") {
   if (!nrow(tags)) return(g)
   hi <- ref[islands %in% tags$island, c("umap_1", "umap_2")]
@@ -220,22 +234,24 @@ add_island_tags <- function(g, ref, islands, tags, bg_style = umap_backgrounds$s
 #'   query = data cells, label_clm = label column name)`.
 #' @param style A table from [read_label_style()].
 #' @param mode,min_cells,trigger_share Passed to [choose_islands()].
-#' @param bg_style Passed to [add_island_tags()].
+#' @param highlight_colour,highlight_name Colour of tagged clusters ([add_island_tags()]) and its name in the caption
+#'   ([island_tags()]).
 #' @return `list(panels = tagged ggplots, key = caption key or "")`.
 #' @export
 tag_figure <- function(panels, style, mode = "none", min_cells = 20L, trigger_share = 0.05,
-                       bg_style = umap_backgrounds$sand) {
+                       highlight_colour = "#B5A68C", highlight_name = "darker sand") {
   if (identical(mode, "none")) return(list(panels = lapply(panels, `[[`, "g"), key = ""))
   isl <- lapply(panels, function(p) reference_islands(p$ref))
   chosen <- lapply(seq_along(panels), function(j) {
     p <- panels[[j]]
-    choose_islands(p$query, p$label_clm, query_islands(p$query, p$ref, isl[[j]]), isl[[j]], mode, min_cells,
-                   lineage = stats::setNames(style$lineage, style$label), trigger_share = trigger_share)
+    choose_islands(p$query, p$label_clm, p$ref, isl[[j]], style, mode, min_cells, trigger_share = trigger_share)
   })
   labs <- unique(island_label(unlist(chosen)))
   chosen <- lapply(isl, islands_of, labels = labs)
-  tg <- island_tags(unique(unlist(chosen)), style, mode = mode, trigger_share = trigger_share)
+  tg <- island_tags(unique(unlist(chosen)), style, mode = mode, trigger_share = trigger_share,
+                    highlight_name = highlight_name)
   out <- lapply(seq_along(panels), function(j) add_island_tags(panels[[j]]$g, panels[[j]]$ref, isl[[j]],
-                                                               tg$tags[tg$tags$island %in% chosen[[j]], ], bg_style = bg_style))
+                                                               tg$tags[tg$tags$island %in% chosen[[j]], ],
+                                                               highlight_colour = highlight_colour))
   list(panels = out, key = tg$key)
 }

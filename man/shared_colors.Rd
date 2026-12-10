@@ -20,8 +20,8 @@ around the anchor (colorspace).
 \item \code{p_tier_levels}, \code{p_tier_col}, \code{p_tier_text_col}: an ordinal ramp for p-value tiers and the label text colour on
 each tier.
 \item \code{q_tier_levels}, \code{q_tier_col}: the same ramp for BH q tiers, plus "Not in BH Family".
-\item \code{tile_text_color(fill_hex, threshold = 0.5)}: black or white text for a fill, by relative luminance (a starting
-point, not calibrated beyond the p-value ramp).
+\item \code{tile_text_color(fill_hex, threshold = NULL)}: black or white text for a fill, whichever has the higher WCAG
+contrast ratio with it; with \code{threshold}, black when the fill's relative luminance is above it.
 }
 }
 \details{
