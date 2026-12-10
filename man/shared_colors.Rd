@@ -15,7 +15,7 @@ A list of project-agnostic palettes and helpers:
 \itemize{
 \item \code{okabe_ito_8}: the Okabe-Ito eight-colour categorical palette (colour-blind safe; Okabe and Ito 2002, Wong 2011).
 \item \code{family_shade_palette(anchor_hex, n, amount = 40)}: \code{n} shades of one hue, lightened and darkened in HCL space
-around the anchor (needs the colorspace package).
+around the anchor (colorspace).
 \item \code{diverging_puor}: ColorBrewer PuOr, seven steps, for signed values (log2 fold change, correlation).
 \item \code{p_tier_levels}, \code{p_tier_col}, \code{p_tier_text_col}: an ordinal ramp for p-value tiers and the label text colour on
 each tier.

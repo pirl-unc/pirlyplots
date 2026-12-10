@@ -3,7 +3,7 @@
 #' A list of project-agnostic palettes and helpers:
 #' * `okabe_ito_8`: the Okabe-Ito eight-colour categorical palette (colour-blind safe; Okabe and Ito 2002, Wong 2011).
 #' * `family_shade_palette(anchor_hex, n, amount = 40)`: `n` shades of one hue, lightened and darkened in HCL space
-#'   around the anchor (needs the colorspace package).
+#'   around the anchor (colorspace).
 #' * `diverging_puor`: ColorBrewer PuOr, seven steps, for signed values (log2 fold change, correlation).
 #' * `p_tier_levels`, `p_tier_col`, `p_tier_text_col`: an ordinal ramp for p-value tiers and the label text colour on
 #'   each tier.
@@ -37,7 +37,6 @@ shared_colors <- local({
   # Shades of one hue for subtypes of one family: lightened and darkened in HCL space, whose steps look even (base
   # adjustcolor() does not), centred on the anchor (odd n includes it unshaded); amount is the largest % change.
   family_shade_palette <- function(anchor_hex, n, amount = 40) {
-    need_pkgs("colorspace", "family_shade_palette")
     if (n == 1) return(unname(anchor_hex))
     steps <- seq(-amount, amount, length.out = n)
     vapply(steps, function(s) {

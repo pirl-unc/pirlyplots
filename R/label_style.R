@@ -75,7 +75,6 @@ style_for <- function(style, labels, lineage_groups = list(lymphoid = c("tnk", "
 #' @examples
 #' readable_text_colour(c("#F0E442", "#0072B2"))
 readable_text_colour <- function(hex, min_contrast = 4.5) {
-  need_pkgs("colorspace", "readable_text_colour")
   vapply(hex, function(h0) {
     h <- h0; a <- 0
     # contrast with white is (1 + 0.05) / (L + 0.05); darken in 5% steps until it is enough

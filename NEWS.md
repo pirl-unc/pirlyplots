@@ -18,3 +18,5 @@
   background; `choose_islands()` accepts `NA` in the label column; island ids are parsed at their final `#<k>`, so
   labels may contain `#`. Tagging (`choose_islands()`, `query_islands()`, `density_groups()`) runs faster with the
   same results.
+* `plot_text_theme()` (and so `standard_theme()`): captions are plain, not bold.
+* colorspace moved from Suggests to Imports (needed by `umap_label_panel()`).

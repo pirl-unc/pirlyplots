@@ -20,9 +20,8 @@ remotes::install_github("pirl-unc/pirlyplots")                  # development ve
 remotes::install_github("pirl-unc/pirlyplots", ref = "<tag>")    # a tagged release
 ```
 
-Imports ggplot2, ggrepel and rlang. Suggested, and needed by some functions: colorspace (`umap_label_panel()`,
-`readable_text_colour()`, `family_shade_palette()`), patchwork (`paginate_panels()`), RANN and igraph
-(reference-cluster tags).
+Imports ggplot2, ggrepel, colorspace and rlang. Suggested, and needed by some functions: patchwork
+(`paginate_panels()`), RANN and igraph (reference-cluster tags).
 
 ## Use
 
