@@ -20,7 +20,11 @@ density_groups <- function(xy, eps, min_pts) {
   g <- igraph::make_graph(t(e), n = nrow(xy), directed = FALSE)
   comp <- igraph::components(g)$membership
   out <- ifelse(core, comp, 0L)
-  for (j in which(!core)) { nb <- idx[j, ]; nb <- nb[!is.na(nb) & core[nb]]; if (length(nb)) out[j] <- comp[nb[1]] }
+  # border points join the group of their nearest core neighbour (neighbours come sorted by distance)
+  nb_core <- matrix(core[idx] %in% TRUE, nrow = nrow(idx))
+  border <- !core & rowSums(nb_core) > 0
+  first <- max.col(nb_core + 0, ties.method = "first")
+  out[border] <- comp[idx[cbind(which(border), first[border])]]
   match(out, unique(out[out > 0]), nomatch = 0L)
 }
 
@@ -61,11 +65,16 @@ reference_islands <- function(ref, eps = 1, min_pts = 10, min_island = 30) {
 query_islands <- function(query, ref, islands, k = 10L, min_share = 0.6) {
   need_pkgs("RANN", "query_islands")
   nn <- RANN::nn2(as.matrix(ref[, c("umap_1", "umap_2")]), as.matrix(query[, c("umap_1", "umap_2")]), k = k)$nn.idx
-  m <- matrix(islands[nn], nrow = nrow(nn))
-  apply(m, 1, function(x) {
-    x <- x[!is.na(x)]; if (!length(x)) return(NA_character_)
-    t <- table(x); if (max(t) >= min_share * k) names(t)[which.max(t)] else NA_character_
-  })
+  # majority island per cell, vectorised over cells: count each neighbour's island along its row, keep the largest
+  # count, and among tied islands the alphabetically first (levels sorted as table() sorts them)
+  lev <- levels(factor(islands))
+  code <- matrix(match(islands[nn], lev), nrow = nrow(nn))
+  cnt <- matrix(vapply(seq_len(k), function(j) rowSums(code == code[, j], na.rm = TRUE), numeric(nrow(nn))),
+                nrow = nrow(nn))
+  best <- do.call(pmax, as.data.frame(cnt))
+  code[cnt < best] <- NA
+  win <- suppressWarnings(do.call(pmin, c(as.data.frame(code), na.rm = TRUE)))
+  ifelse(best > 0 & best >= min_share * k, lev[win], NA_character_)
 }
 
 #' Reference islands to tag in one panel
@@ -100,8 +109,8 @@ choose_islands <- function(query, label_clm, q_islands, islands, mode = "none", 
   for (l in unique(query[[label_clm]])) {
     i <- which(query[[label_clm]] == l); if (length(i) <= dense_n) next
     xy <- as.matrix(query[i, c("umap_1", "umap_2")])
-    nn <- RANN::nn2(xy, xy, k = dense_n + 1L, searchtype = "radius", radius = dense_r)$nn.idx
-    dense[i] <- nn[, dense_n + 1L] > 0
+    # dense: the (dense_n + 1)-th nearest cell of the label (self included) lies within dense_r
+    dense[i] <- RANN::nn2(xy, xy, k = dense_n + 1L)$nn.dists[, dense_n + 1L] <= dense_r
   }
   keep <- !query[[label_clm]] %in% ignore & !is.na(q_islands) & dense
   tab <- table(query[[label_clm]][keep], q_islands[keep])
@@ -143,15 +152,15 @@ island_tags <- function(chosen, style, key_prefix = NULL, mode = "auto", trigger
     "fall on a reference cluster from another lineage.\n"), format(100 * trigger_share)), "Cell types - ")
   if (!length(chosen)) return(list(tags = data.frame(island = character(0), label = character(0), tag = character(0)), key = ""))
   lab <- sub("#.*$", "", chosen); k <- as.integer(sub("^.*#", "", chosen))
-  st <- style_for(style, lab); labs <- st$label[st$label %in% lab]
+  st <- style_for(style, lab); st <- st[st$label %in% lab, ]; labs <- st$label
   if (length(labs) > 26) stop("more than 26 reference labels to tag")
   letter <- stats::setNames(LETTERS[seq_along(labs)], labs)
   multi <- names(which(table(lab) > 1))
   d <- data.frame(island = chosen, label = lab, k = k)
   d <- d[order(match(d$label, labs), d$k), ]
-  d$sub <- stats::ave(d$k, d$label, FUN = function(x) rank(x))
+  d$sub <- stats::ave(d$k, d$label, FUN = rank)
   d$tag <- ifelse(d$label %in% multi, sprintf("bold(%s)[%d]", letter[d$label], d$sub), sprintf("bold(%s)", letter[d$label]))
-  key <- paste(sprintf("%s: %s", letter[labs], st$display[match(labs, st$label)]), collapse = ", ")
+  key <- paste(sprintf("%s: %s", letter[labs], st$display), collapse = ", ")
   list(tags = d[, c("island", "label", "tag")], key = paste0(key_prefix, key, "."))
 }
 
