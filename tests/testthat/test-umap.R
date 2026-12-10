@@ -41,6 +41,6 @@ test_that("auto tags fire on a chunk on another lineage's island, not on a trail
                        lineage = stats::setNames(st$lineage, st$label))
   expect_setequal(ch, c("Carcinoma_cells#1", "Mesothelial_cells#1"))
   tg <- island_tags(ch, st)
-  expect_match(tg$key, "5% or more.*A: Mesothelial Cells, B: Carcinoma Cells\\.$")
-  expect_equal(island_tags(ch, st, mode = "Mast_cells")$key, "Reference clusters: A: Mesothelial Cells, B: Carcinoma Cells.")
+  expect_match(tg$key, "5% or more.*another lineage\\.\nCell types - A: Mesothelial Cells, B: Carcinoma Cells\\.$")
+  expect_equal(island_tags(ch, st, mode = "Mast_cells")$key, "Cell types - A: Mesothelial Cells, B: Carcinoma Cells.")
 })

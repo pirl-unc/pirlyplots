@@ -26,6 +26,8 @@ tag_figure(
 \verb{list(panels = tagged ggplots, key = caption key or "")}.
 }
 \description{
-Finds islands per panel's reference layout, chooses islands per panel (\code{\link[=choose_islands]{choose_islands()}}), assigns letters
-shared across panels (\code{\link[=island_tags]{island_tags()}}) and adds the tags (\code{\link[=add_island_tags]{add_island_tags()}}).
+Finds islands per panel's reference layout and chooses islands per panel (\code{\link[=choose_islands]{choose_islands()}}). Every reference
+label chosen in any panel is then tagged in every panel, on all of that panel's islands of the label, so each
+panel shows the same set of letters; letters are shared across panels (\code{\link[=island_tags]{island_tags()}}) and tags are added with
+\code{\link[=add_island_tags]{add_island_tags()}}.
 }

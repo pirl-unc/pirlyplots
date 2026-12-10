@@ -134,12 +134,13 @@ choose_islands <- function(query, label_clm, q_islands, islands, mode = "none", 
 #' @param key_prefix Text before the key; `NULL` builds it from `mode` and `trigger_share`, stating the automatic
 #'   rule when `mode` includes `"auto"`.
 #' @param mode,trigger_share As passed to [choose_islands()], for the default `key_prefix`.
-#' @return `list(tags = data frame (island, label, tag as plotmath), key = caption text or "")`.
+#' @return `list(tags = data frame (island, label, tag as plotmath), key = caption text or "")`. With the default
+#'   prefix the key has two lines (rule, then letters); wrap each line separately.
 #' @export
 island_tags <- function(chosen, style, key_prefix = NULL, mode = "auto", trigger_share = 0.05) {
-  if (is.null(key_prefix)) key_prefix <- if ("auto" %in% mode) sprintf(paste0(
-    "Reference clusters, tagged where %s%% or more of a sample label's cells fall on a cluster of another lineage ",
-    "(every cluster of that label is then tagged): "), format(100 * trigger_share)) else "Reference clusters: "
+  if (is.null(key_prefix)) key_prefix <- paste0(if ("auto" %in% mode) sprintf(paste0(
+    "The reference clusters in darker sand color are labelled because %s%% or more of the sample's cells of that type ",
+    "fall on a reference cluster from another lineage.\n"), format(100 * trigger_share)), "Cell types - ")
   if (!length(chosen)) return(list(tags = data.frame(island = character(0), label = character(0), tag = character(0)), key = ""))
   lab <- sub("#.*$", "", chosen); k <- as.integer(sub("^.*#", "", chosen))
   st <- style_for(style, lab); labs <- st$label[st$label %in% lab]
@@ -191,8 +192,10 @@ add_island_tags <- function(g, ref, islands, tags, bg_style = umap_backgrounds$s
 
 #' Tag a figure's panels
 #'
-#' Finds islands per panel's reference layout, chooses islands per panel ([choose_islands()]), assigns letters
-#' shared across panels ([island_tags()]) and adds the tags ([add_island_tags()]).
+#' Finds islands per panel's reference layout and chooses islands per panel ([choose_islands()]). Every reference
+#' label chosen in any panel is then tagged in every panel, on all of that panel's islands of the label, so each
+#' panel shows the same set of letters; letters are shared across panels ([island_tags()]) and tags are added with
+#' [add_island_tags()].
 #'
 #' @param panels List of `list(g = panel from umap_label_panel(), ref = reference cells (umap_1, umap_2, label_main),
 #'   query = data cells, label_clm = label column name)`.
@@ -210,6 +213,8 @@ tag_figure <- function(panels, style, mode = "none", min_cells = 20L, trigger_sh
     choose_islands(p$query, p$label_clm, query_islands(p$query, p$ref, isl[[j]]), isl[[j]], mode, min_cells,
                    lineage = stats::setNames(style$lineage, style$label), trigger_share = trigger_share)
   })
+  labs <- unique(sub("#.*$", "", unlist(chosen)))
+  chosen <- lapply(isl, function(x) { x <- unique(stats::na.omit(x)); x[sub("#.*$", "", x) %in% labs] })
   tg <- island_tags(unique(unlist(chosen)), style, mode = mode, trigger_share = trigger_share)
   out <- lapply(seq_along(panels), function(j) add_island_tags(panels[[j]]$g, panels[[j]]$ref, isl[[j]],
                                                                tg$tags[tg$tags$island %in% chosen[[j]], ], bg_style = bg_style))

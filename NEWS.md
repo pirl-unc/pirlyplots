@@ -7,3 +7,5 @@
   environment); `load_plot_style()` (sourcing style files from a folder) is not included, since a package replaces
   the folder; grey tier names and the lymphoid lineage grouping are parameters with the old values as defaults.
 * The tag caption key states the automatic rule (share of a sample label on another lineage's cluster).
+* Multi-panel figures: a reference label tagged in any panel is tagged in every panel (all its clusters).
+* Tag caption wording: the rule sentence, then "Cell types - A: ..." on its own line.

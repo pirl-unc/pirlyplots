@@ -23,7 +23,8 @@ rule when \code{mode} includes \code{"auto"}.}
 \item{mode, trigger_share}{As passed to \code{\link[=choose_islands]{choose_islands()}}, for the default \code{key_prefix}.}
 }
 \value{
-\verb{list(tags = data frame (island, label, tag as plotmath), key = caption text or "")}.
+\verb{list(tags = data frame (island, label, tag as plotmath), key = caption text or "")}. With the default
+prefix the key has two lines (rule, then letters); wrap each line separately.
 }
 \description{
 One letter per reference label, in style order, shared across a figure's panels; a subscript when one label has
