@@ -29,3 +29,42 @@ test_that("point_size_for scales by count with a cap", {
   expect_equal(point_size_for(100), 0.75)
   expect_equal(point_size_for(c(20000, 5000)), c(0.5, 0.75))
 })
+
+test_that("style_for appends unknown labels to a table with extra columns", {
+  st <- example_style()
+  st$note <- "x"
+  s <- style_for(st, c("T_cells", "New_type"))
+  expect_equal(s$label, c("T_cells", "New_type"))
+  expect_true(is.na(s$note[2]))
+  expect_equal(s$colour[2], "#9E9E9E")
+})
+
+test_that("tile_text_color picks black on light fills and white on dark ones", {
+  expect_equal(shared_colors$tile_text_color(c("#000000", "#FFFFFF", "#7a0610")), c("white", "black", "white"))
+})
+
+test_that("paginate_panels sizes pages from the panel size", {
+  skip_if_not_installed("patchwork")
+  plots <- lapply(1:7, function(k) ggplot2::ggplot())
+  pg <- paginate_panels(plots, panel_w = 2.5, panel_h = 2, page_w = 8.5, page_h = 7)
+  expect_equal(c(pg$ncol, pg$nrow, pg$per_page, length(pg$pages)), c(2, 2, 4, 2))
+  expect_equal(c(pg$width, pg$height), c(2 * 3.4, 2 * 2.9))
+})
+
+test_that("reference_page loads current bullets for any area tag and keeps every discussion paragraph", {
+  rec <- tempfile(fileext = ".md")
+  writeLines(c("### Zed2020", "- **Citation:** Zed A. Title. *J* 1 (2020). PMID 123.",
+               "- [UMAP2] 2026-12-10: used for layout.",
+               "### Old2019", "- **Citation:** Old B. Title. *J* 2 (2019).",
+               "- [UMAP2] 2026-12-10: not used",
+               "### Gone2018", "- **Citation:** Gone C. Title. *J* 3 (2018).",
+               "- [UMAP2] 2026-12-01: layout. Superseded 2026-12-05."), rec)
+  refs <- reference_page$load(rec, "UMAP2")
+  expect_equal(refs$key, "Zed2020")
+  expect_equal(refs$citation, "Zed A. Title. *J* 1 (2020).")
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  one <- reference_page$page(refs, 11, 8.5, discussion = "A.<br><br>B.")
+  two <- reference_page$page(refs, 11, 8.5, discussion = c("A.<br><br>B.", "C."))
+  expect_equal(length(two), length(one) + 1L)
+})
