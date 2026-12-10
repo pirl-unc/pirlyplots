@@ -9,3 +9,7 @@
 * The tag caption key states the automatic rule (share of a sample label on another lineage's cluster).
 * Multi-panel figures: a reference label tagged in any panel is tagged in every panel (all its clusters).
 * Tag caption wording: the rule sentence, then "Cell types - A: ..." on its own line.
+* Audit fixes: `style_for()` accepts style tables with extra columns when it appends labels missing from the table;
+  `reference_page$load()` accepts area tags with any characters (for example digits); `reference_page$page()` uses
+  every element of a `discussion` vector; a missing suggested package gives one message format,
+  "`<function>() needs package(s): <package>`".

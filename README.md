@@ -17,11 +17,12 @@ More plot types will be added. Code that builds models or computes embeddings li
 
 ```r
 remotes::install_github("pirl-unc/pirlyplots")                  # development version
-remotes::install_github("pirl-unc/pirlyplots", ref = "v0.1.0")   # a tagged release
+remotes::install_github("pirl-unc/pirlyplots", ref = "<tag>")    # a tagged release
 ```
 
-Imports ggplot2, ggrepel and rlang. Optional, for some functions: colorspace (colour helpers, readable label text),
-patchwork (pagination), RANN and igraph (reference-cluster tags).
+Imports ggplot2, ggrepel and rlang. Suggested, and needed by some functions: colorspace (`umap_label_panel()`,
+`readable_text_colour()`, `family_shade_palette()`), patchwork (`paginate_panels()`), RANN and igraph
+(reference-cluster tags).
 
 ## Use
 
