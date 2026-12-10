@@ -10,8 +10,8 @@ plot_text_theme()
 A \code{\link[ggplot2:theme]{ggplot2::theme()}} object.
 }
 \description{
-Bold text at fixed sizes for titles, subtitles, legends and axes, and plain caption text. Add it to a ggplot after
-a base theme, or use \code{\link[=standard_theme]{standard_theme()}}, which is \code{theme_bw()} plus this theme.
+Bold text at fixed sizes for titles, subtitles, legends and axes, and plain, left-aligned caption text. Add it
+to a ggplot after a base theme, or use \code{\link[=standard_theme]{standard_theme()}}, which is \code{theme_bw()} plus this theme.
 }
 \details{
 Text case (lab convention): plot titles and subtitles, axis titles, legend titles and legend value labels in title

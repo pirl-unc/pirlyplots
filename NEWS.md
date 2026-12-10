@@ -1,4 +1,4 @@
-# pirlyplots 0.0.0.9000
+# pirlyplots 0.1.0
 
 * First version (2026-12-10), migrated from the lab's shared plotting folder (`plot_theme.R`, `palettes.R`,
   `paginate_panels.R`, `reference_page.R`) and the UMAP drawing code of the `references/singler` repository
@@ -27,3 +27,4 @@
 * `choose_islands()` takes `ref` and `style` (computes the cell islands itself) and skips islands embedded in the
   data label's own island (`embed_size`, `embed_share`, `embed_r`). `tag_figure()` gains `highlight_colour` and
   `highlight_name` (named in the caption).
+* `plot_text_theme()`: captions left-aligned.
