@@ -1,3 +1,10 @@
+# Island ids are "<label>#<k>" (reference_islands()). The label is everything before the final "#<k>", so labels may
+# themselves contain "#".
+island_label <- function(id) sub("#[0-9]+$", "", id)
+
+# Unique non-NA island ids of the given labels, in order of appearance.
+islands_of <- function(islands, labels) unique(stats::na.omit(islands[island_label(islands) %in% labels]))
+
 #' Density groups of points
 #'
 #' A DBSCAN-style grouping without the dbscan package: core points have at least `min_pts` neighbours within `eps`;
@@ -114,17 +121,17 @@ choose_islands <- function(query, label_clm, q_islands, islands, mode = "none", 
   }
   keep <- !query[[label_clm]] %in% ignore & !is.na(q_islands) & dense
   tab <- table(query[[label_clm]][keep], q_islands[keep])
+  n_all <- table(query[[label_clm]])
   lin_of <- function(x) if (is.null(lineage) || is.na(lineage[x])) x else lineage[[x]]
   if ("auto" %in% mode) for (l in rownames(tab)) {
-    n_l <- sum(query[[label_clm]] == l)
+    n_l <- n_all[[l]]
     cnt <- tab[l, ]; hit <- names(cnt)[cnt >= max(min_cells, min_share * n_l)]
-    off <- hit[vapply(sub("#.*$", "", hit), lin_of, "") != lin_of(l) & cnt[hit] >= trigger_share * n_l]
+    off <- hit[vapply(island_label(hit), lin_of, "") != lin_of(l) & cnt[hit] >= trigger_share * n_l]
     if (!length(off)) next
-    own <- unique(stats::na.omit(islands[startsWith(islands, paste0(l, "#"))]))
-    out <- c(out, off, own)
+    out <- c(out, off, islands_of(islands, l))
   }
   for (l in setdiff(mode, "auto")) {
-    own <- unique(stats::na.omit(islands[startsWith(islands, paste0(l, "#"))]))
+    own <- islands_of(islands, l)
     if (!length(own)) next
     n_on <- if (ncol(tab)) colSums(tab[, intersect(own, colnames(tab)), drop = FALSE]) else integer(0)
     hit <- names(n_on)[n_on >= min_cells]
@@ -151,7 +158,7 @@ island_tags <- function(chosen, style, key_prefix = NULL, mode = "auto", trigger
     "The reference clusters in darker sand color are labelled because %s%% or more of the sample's cells of that type ",
     "fall on a reference cluster from another lineage.\n"), format(100 * trigger_share)), "Cell types - ")
   if (!length(chosen)) return(list(tags = data.frame(island = character(0), label = character(0), tag = character(0)), key = ""))
-  lab <- sub("#.*$", "", chosen); k <- as.integer(sub("^.*#", "", chosen))
+  lab <- island_label(chosen); k <- as.integer(sub("^.*#", "", chosen))
   st <- style_for(style, lab); st <- st[st$label %in% lab, ]; labs <- st$label
   if (length(labs) > 26) stop("more than 26 reference labels to tag")
   letter <- stats::setNames(LETTERS[seq_along(labs)], labs)
@@ -188,13 +195,16 @@ add_island_tags <- function(g, ref, islands, tags, bg_style = umap_backgrounds$s
     q <- p[which.min((p$umap_1 - cx)^2 + (p$umap_2 - cy)^2), ]
     data.frame(umap_1 = q$umap_1, umap_2 = q$umap_2, label = tags$tag[j], colour = tag_colour, size = tag_size)
   }))
-  layer <- ggplot2::geom_point(data = hi, ggplot2::aes(.data$umap_1, .data$umap_2), inherit.aes = FALSE,
-                               colour = highlight_colour, alpha = alpha, size = bg_size, stroke = 0, show.legend = FALSE)
+  highlight <- ggplot2::geom_point(data = hi, ggplot2::aes(.data$umap_1, .data$umap_2), inherit.aes = FALSE,
+                                   colour = highlight_colour, alpha = alpha, size = bg_size, stroke = 0,
+                                   show.legend = FALSE)
   old <- attr(g, "on_plot_labels")
   if (is.null(old)) old <- pos[0, ]
   is_lab <- vapply(g$layers, function(l) inherits(l$geom, "GeomLabelRepel"), logical(1))
   g$layers <- g$layers[!is_lab]
-  g$layers <- append(g$layers, list(layer), after = 1)
+  # under the data cells: before the first layer drawing the plot's own data (after the background, if any)
+  first_data <- which(vapply(g$layers, function(l) inherits(l$data, "waiver"), logical(1)))[1]
+  g$layers <- append(g$layers, list(highlight), after = if (is.na(first_data)) 0L else first_data - 1L)
   all <- rbind(old, pos)
   g + on_plot_labels(all$umap_1, all$umap_2, all$label, all$colour, all$size)
 }
@@ -222,8 +232,8 @@ tag_figure <- function(panels, style, mode = "none", min_cells = 20L, trigger_sh
     choose_islands(p$query, p$label_clm, query_islands(p$query, p$ref, isl[[j]]), isl[[j]], mode, min_cells,
                    lineage = stats::setNames(style$lineage, style$label), trigger_share = trigger_share)
   })
-  labs <- unique(sub("#.*$", "", unlist(chosen)))
-  chosen <- lapply(isl, function(x) { x <- unique(stats::na.omit(x)); x[sub("#.*$", "", x) %in% labs] })
+  labs <- unique(island_label(unlist(chosen)))
+  chosen <- lapply(isl, islands_of, labels = labs)
   tg <- island_tags(unique(unlist(chosen)), style, mode = mode, trigger_share = trigger_share)
   out <- lapply(seq_along(panels), function(j) add_island_tags(panels[[j]]$g, panels[[j]]$ref, isl[[j]],
                                                                tg$tags[tg$tags$island %in% chosen[[j]], ], bg_style = bg_style))

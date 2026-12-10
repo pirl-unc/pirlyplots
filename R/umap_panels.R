@@ -45,12 +45,12 @@ label_medians <- function(d, label_clm) {
 #' Text as a plotmath string
 #'
 #' Wraps text in quotes so it can share a `parse = TRUE` label layer with plotmath expressions (such as tags with
-#' subscripts). Double quotes in the text become single quotes.
+#' subscripts). Double quotes in the text become single quotes; backslashes are escaped.
 #'
 #' @param x Text.
 #' @return Plotmath strings.
 #' @export
-plotmath_string <- function(x) paste0('"', gsub('"', "'", x, fixed = TRUE), '"')
+plotmath_string <- function(x) paste0('"', gsub('"', "'", gsub("\\", "\\\\", x, fixed = TRUE), fixed = TRUE), '"')
 
 #' On-plot labels in one repelled layer
 #'

@@ -14,5 +14,5 @@ Plotmath strings.
 }
 \description{
 Wraps text in quotes so it can share a \code{parse = TRUE} label layer with plotmath expressions (such as tags with
-subscripts). Double quotes in the text become single quotes.
+subscripts). Double quotes in the text become single quotes; backslashes are escaped.
 }
