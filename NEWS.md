@@ -13,3 +13,8 @@
   `reference_page$load()` accepts area tags with any characters (for example digits); `reference_page$page()` uses
   every element of a `discussion` vector; a missing suggested package gives one message format,
   "`<function>() needs package(s): <package>`".
+* Plotting fixes: `plotmath_string()` escapes backslashes (text such as `CD4\CD8` no longer fails to parse);
+  `add_island_tags()` draws the highlighted reference cells under the data cells also on panels without a
+  background; `choose_islands()` accepts `NA` in the label column; island ids are parsed at their final `#<k>`, so
+  labels may contain `#`. Tagging (`choose_islands()`, `query_islands()`, `density_groups()`) runs faster with the
+  same results.
