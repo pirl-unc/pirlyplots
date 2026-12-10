@@ -1,23 +1,32 @@
 #' References page for a report PDF
 #'
-#' Copied 2026-11-16 from SingleCell_Pleural_Analysis (workflow/rscripts/helpers/reference_page.R), unchanged; that
-#' project still holds its own copy until its session switches to this file. Usage: source(".../reference_page.R").
-#' References page for a report PDF, built from the project's reference record (workflow/docs/references.md) at plot
-#' time, so a report never carries its own copy of a citation (one canonical source per citation).
-#' Selection follows the literature-references skill's citation-list rules: every entry with at least one current
-#' bullet tagged with the report's area; a bullet reading "not used" (read but not used) or wholly superseded
-#' ("Superseded YYYY-MM-DD", not "Superseded in part") does not count. Citations are listed alphabetically by key
-#' (first author's family name + year), with the record's internal bookkeeping (PMID / PMCID, "DOI none checked")
-#' removed (markdown italics are dropped at drawing time).
-#' 
-#' reference_page$load(record, area)   data.frame: key, citation, verified (TRUE when the record marks it verified);
-#'                                      area may name several tags (an entry counts if any of them has a current bullet)
-#' reference_page$page(refs, ...)       grob list: interpretation text (left half) and citations (right half)
-#' reference_page$columns(left, right, ...)  grob list: any two titled columns of paragraphs (e.g. a summary page, or
-#'                                      citations split over both halves); page() is columns() with citations on the right
+#' Builds a report's references page from a project's reference record (a markdown file) at plot time, so a report
+#' never carries its own copy of a citation. A list of functions:
+#' * `load(record, area)`: a data frame (`key`, `citation`, `verified`) of every entry with at least one current
+#'   bullet tagged with any of `area`, in key order. An entry is a `### key` heading with a `- **Citation:**` field,
+#'   an optional `- **Verified:** [verified] YYYY-MM-DD` field and bullets `- [area] YYYY-MM-DD: ...`; a bullet reading
+#'   "not used" or marked "Superseded YYYY-MM-DD" (not "Superseded in part") does not count. Record bookkeeping (PMID,
+#'   PMCID, "DOI none ...") is removed from citations, and characters the PDF device's CP1252 encoding lacks are
+#'   transliterated.
+#' * `page(refs, page_width_in, page_height_in, discussion = NULL, ...)`: a grob list with the discussion (paragraphs
+#'   separated by `<br><br>`) in the left half and the citations in the right half.
+#' * `columns(left, right, page_width_in, page_height_in, ...)`: a grob list of any two titled columns of paragraphs;
+#'   `page()` is `columns()` with citations on the right. A paragraph may open with a `**bold heading**`.
+#'
+#' Heights are measured on the open device, so call `page()` or `columns()` after opening the PDF; a column that runs
+#' past the bottom of the page stops with an error.
+#'
+#' Origin: SingleCell_Pleural_Analysis (`reference_page.R`), via the lab's shared plotting folder (2026-11-16).
 #'
 #' @format A list of functions: `load`, `page`, `columns`.
 #' @export
+#' @examples
+#' \dontrun{
+#' refs <- reference_page$load("docs/references.md", c("DE", "GSEA"))
+#' pdf("references.pdf", width = 11, height = 8.5)
+#' grid::grid.newpage(); grid::grid.draw(reference_page$page(refs, 11, 8.5, discussion = "Reading notes."))
+#' dev.off()
+#' }
 reference_page <- local({
 
   # parse the record into one row per entry: key, citation text, verification flag, the "Used for" bullets
@@ -41,7 +50,7 @@ reference_page <- local({
       data.frame(key      = sub("^### ", "", body[1]),
                  citation = trimws(sub("^\\*\\*Citation:\\*\\*", "", cit)),
                  verified = length(ver) == 1L && grepl("^\\*\\*Verified:\\*\\*\\s*(verified\\s*)?[0-9]{4}-", ver),
-                 bullets  = I(list(items[ grepl("^\\[[A-Za-z_ -]+\\] [0-9]{4}-", items) ])),
+                 bullets  = I(list(items[ grepl("^\\[[^]]+\\] [0-9]{4}-", items) ])),
                  stringsAsFactors = FALSE)
     }))
   }
@@ -62,8 +71,8 @@ reference_page <- local({
     out <- rec[ current, c("key", "citation", "verified") ]
     out$citation <- gsub("\\s*(PMID|PMCID|DOI none)[^.]*\\.", "", out$citation)       # record bookkeeping
     out$citation <- trimws(gsub("\\s+", " ", out$citation))
-    # the report PDFs use the WinAnsi (CP1252) device encoding, which has no glyph for e.g. ů / ž (Bůžková): transliterate
-    # only those characters, keeping every CP1252 one (é, ü, …) as written
+    # the report PDFs use the WinAnsi (CP1252) device encoding, which lacks glyphs such as u-ring and z-caron:
+    # transliterate only those characters, keeping every CP1252 one (e-acute, u-umlaut) as written
     out$citation <- vapply(out$citation, function(x) {
       ch <- strsplit(x, "")[[1]]
       bad <- is.na(iconv(ch, "UTF-8", "CP1252"))
@@ -88,9 +97,11 @@ reference_page <- local({
     h_in <- function(g) grid::convertHeight(grid::grobHeight(g), "in", valueOnly = TRUE)
     gap_in <- 0.8 * size_pt * lineheight / 72
     column <- function(paras, title, x_in, exdent) {
+      # every piece of text is left-aligned at the column edge and hangs from y
+      text_at <- function(label, y, gp) grid::textGrob(label, x = grid::unit(x_in, "in"), y = grid::unit(y, "in"),
+                                                       hjust = 0, vjust = 1, gp = gp)
       y <- page_height_in - margin_in
-      grobs <- list(grid::textGrob(title, x = grid::unit(x_in, "in"), y = grid::unit(y, "in"), hjust = 0, vjust = 1,
-                                   gp = grid::gpar(fontsize = 16, fontface = "bold")))
+      grobs <- list(text_at(title, y, grid::gpar(fontsize = 16, fontface = "bold")))
       # an empty title is measured as one capital, so the two columns' first paragraphs stay level
       title_h <- h_in(grid::textGrob(if (nzchar(title)) title else "X", gp = grid::gpar(fontsize = 16, fontface = "bold")))
       y <- y - title_h - 2 * gap_in
@@ -98,16 +109,13 @@ reference_page <- local({
         head <- if (grepl("^\\*\\*[^*]+\\*\\*", p)) sub("^\\*\\*([^*]+)\\*\\*.*$", "\\1", p) else NULL
         body <- gsub("\\*", "", trimws(sub("^\\*\\*[^*]+\\*\\*", "", p)))
         if (!is.null(head)) {
-          grobs[[ length(grobs) + 1L ]] <- grid::textGrob(head, x = grid::unit(x_in, "in"), y = grid::unit(y, "in"),
-                                                         hjust = 0, vjust = 1, gp = grid::gpar(fontsize = size_pt, fontface = "bold"))
-          y <- y - h_in(grobs[[ length(grobs) ]]) - 0.4 * gap_in
+          g <- text_at(head, y, grid::gpar(fontsize = size_pt, fontface = "bold"))
+          grobs <- c(grobs, list(g)); y <- y - h_in(g) - 0.4 * gap_in
         }
         if (nzchar(body)) {
-          lines <- strwrap(body, width = width_chars, exdent = exdent)
-          grobs[[ length(grobs) + 1L ]] <- grid::textGrob(paste(lines, collapse = "\n"), x = grid::unit(x_in, "in"),
-                                                         y = grid::unit(y, "in"), hjust = 0, vjust = 1,
-                                                         gp = grid::gpar(fontsize = size_pt, lineheight = lineheight))
-          y <- y - h_in(grobs[[ length(grobs) ]])
+          g <- text_at(paste(strwrap(body, width = width_chars, exdent = exdent), collapse = "\n"), y,
+                       grid::gpar(fontsize = size_pt, lineheight = lineheight))
+          grobs <- c(grobs, list(g)); y <- y - h_in(g)
         }
         y <- y - gap_in
       }
@@ -119,12 +127,12 @@ reference_page <- local({
     do.call(grid::gList, c(l, r))
   }
 
-  # the report's interpretation text (discussion: paragraphs separated by "<br><br>"; NULL leaves the left column
-  # empty) beside its citations, so citations wrap at half the page width either way
+  # the report's interpretation text (discussion: one or more strings, paragraphs separated by "<br><br>"; NULL leaves
+  # the left column empty) beside its citations, so citations wrap at half the page width either way
   page <- function(refs, page_width_in, page_height_in, discussion = NULL, title_refs = "References",
                    title_disc = "Reading These Results", size_pt = 11, margin_in = 0.4, lineheight = 1.2) {
     stopifnot(nrow(refs) > 0L)
-    columns(left = if (is.null(discussion)) NULL else strsplit(discussion, "<br><br>", fixed = TRUE)[[1]],
+    columns(left = if (is.null(discussion)) NULL else unlist(strsplit(discussion, "<br><br>", fixed = TRUE)),
             right = refs$citation, page_width_in = page_width_in, page_height_in = page_height_in,
             title_left = title_disc, title_right = title_refs, exdent_left = 0, exdent_right = 4,
             size_pt = size_pt, margin_in = margin_in, lineheight = lineheight)

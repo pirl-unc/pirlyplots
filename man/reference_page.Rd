@@ -11,21 +11,33 @@ A list of functions: \code{load}, \code{page}, \code{columns}.
 reference_page
 }
 \description{
-Copied 2026-11-16 from SingleCell_Pleural_Analysis (workflow/rscripts/helpers/reference_page.R), unchanged; that
-project still holds its own copy until its session switches to this file. Usage: source(".../reference_page.R").
-References page for a report PDF, built from the project's reference record (workflow/docs/references.md) at plot
-time, so a report never carries its own copy of a citation (one canonical source per citation).
-Selection follows the literature-references skill's citation-list rules: every entry with at least one current
-bullet tagged with the report's area; a bullet reading "not used" (read but not used) or wholly superseded
-("Superseded YYYY-MM-DD", not "Superseded in part") does not count. Citations are listed alphabetically by key
-(first author's family name + year), with the record's internal bookkeeping (PMID / PMCID, "DOI none checked")
-removed (markdown italics are dropped at drawing time).
+Builds a report's references page from a project's reference record (a markdown file) at plot time, so a report
+never carries its own copy of a citation. A list of functions:
+\itemize{
+\item \code{load(record, area)}: a data frame (\code{key}, \code{citation}, \code{verified}) of every entry with at least one current
+bullet tagged with any of \code{area}, in key order. An entry is a \verb{### key} heading with a \verb{- **Citation:**} field,
+an optional \verb{- **Verified:** [verified] YYYY-MM-DD} field and bullets \verb{- [area] YYYY-MM-DD: ...}; a bullet reading
+"not used" or marked "Superseded YYYY-MM-DD" (not "Superseded in part") does not count. Record bookkeeping (PMID,
+PMCID, "DOI none ...") is removed from citations, and characters the PDF device's CP1252 encoding lacks are
+transliterated.
+\item \code{page(refs, page_width_in, page_height_in, discussion = NULL, ...)}: a grob list with the discussion (paragraphs
+separated by \verb{<br><br>}) in the left half and the citations in the right half.
+\item \code{columns(left, right, page_width_in, page_height_in, ...)}: a grob list of any two titled columns of paragraphs;
+\code{page()} is \code{columns()} with citations on the right. A paragraph may open with a \verb{**bold heading**}.
+}
 }
 \details{
-reference_page$load(record, area)   data.frame: key, citation, verified (TRUE when the record marks it verified);
-area may name several tags (an entry counts if any of them has a current bullet)
-reference_page$page(refs, ...)       grob list: interpretation text (left half) and citations (right half)
-reference_page$columns(left, right, ...)  grob list: any two titled columns of paragraphs (e.g. a summary page, or
-citations split over both halves); page() is columns() with citations on the right
+Heights are measured on the open device, so call \code{page()} or \code{columns()} after opening the PDF; a column that runs
+past the bottom of the page stops with an error.
+
+Origin: SingleCell_Pleural_Analysis (\code{reference_page.R}), via the lab's shared plotting folder (2026-11-16).
+}
+\examples{
+\dontrun{
+refs <- reference_page$load("docs/references.md", c("DE", "GSEA"))
+pdf("references.pdf", width = 11, height = 8.5)
+grid::grid.newpage(); grid::grid.draw(reference_page$page(refs, 11, 8.5, discussion = "Reading notes."))
+dev.off()
+}
 }
 \keyword{datasets}
