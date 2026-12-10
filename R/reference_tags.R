@@ -1,0 +1,216 @@
+#' Density groups of points
+#'
+#' A DBSCAN-style grouping without the dbscan package: core points have at least `min_pts` neighbours within `eps`;
+#' cores within `eps` of each other join one group (graph components); other points take the group of a core within
+#' `eps`, else 0 (noise).
+#'
+#' @param xy Numeric matrix, one row per point (two columns for a layout).
+#' @param eps Neighbourhood radius.
+#' @param min_pts Neighbours a core point needs.
+#' @return Integer group per point, 0 = noise, groups numbered in order of appearance.
+#' @export
+density_groups <- function(xy, eps, min_pts) {
+  need_pkgs(c("RANN", "igraph"), "density_groups")
+  k <- min(nrow(xy), 50L)
+  nn <- RANN::nn2(xy, xy, k = k, searchtype = "radius", radius = eps)
+  idx <- nn$nn.idx; idx[idx == 0] <- NA
+  core <- rowSums(!is.na(idx)) >= min_pts
+  e <- cbind(rep(seq_len(nrow(xy)), k), as.vector(idx))
+  e <- e[!is.na(e[, 2]) & core[e[, 1]] & core[e[, 2]], , drop = FALSE]
+  g <- igraph::make_graph(t(e), n = nrow(xy), directed = FALSE)
+  comp <- igraph::components(g)$membership
+  out <- ifelse(core, comp, 0L)
+  for (j in which(!core)) { nb <- idx[j, ]; nb <- nb[!is.na(nb) & core[nb]]; if (length(nb)) out[j] <- comp[nb[1]] }
+  match(out, unique(out[out > 0]), nomatch = 0L)
+}
+
+#' Islands of a reference layout
+#'
+#' Splits each label's reference cells into spatially separate groups on the 2D layout ([density_groups()]).
+#'
+#' @param ref Data frame with `umap_1`, `umap_2` and `label_main`.
+#' @param eps,min_pts Passed to [density_groups()] (eps in layout units).
+#' @param min_island Smallest group kept as an island.
+#' @return Island id per reference cell, `"<label>#<k>"` with 1 the label's largest island; `NA` for cells in no
+#'   island.
+#' @export
+reference_islands <- function(ref, eps = 1, min_pts = 10, min_island = 30) {
+  isl <- rep(NA_character_, nrow(ref))
+  for (l in unique(ref$label_main)) {
+    i <- which(ref$label_main == l)
+    if (length(i) < min_pts) next
+    cl <- density_groups(as.matrix(ref[i, c("umap_1", "umap_2")]), eps, min_pts)
+    sz <- table(cl[cl > 0]); keep <- as.integer(names(sz)[sz >= min_island])
+    k <- match(cl, keep[order(-sz[as.character(keep)])])
+    isl[i] <- ifelse(is.na(k), NA_character_, paste0(l, "#", k))
+  }
+  isl
+}
+
+#' Island each data cell lands on
+#'
+#' The island holding at least `min_share` of a cell's `k` nearest reference cells on the layout, else `NA`; a cell
+#' between islands, in a trail or scattered off any cluster, counts for no island.
+#'
+#' @param query Data frame of data cells with `umap_1`, `umap_2`.
+#' @param ref Reference cells, as in [reference_islands()].
+#' @param islands Output of [reference_islands()].
+#' @param k,min_share Nearest reference cells considered, and the share that must belong to one island.
+#' @return Island id per data cell, or `NA`.
+#' @export
+query_islands <- function(query, ref, islands, k = 10L, min_share = 0.6) {
+  need_pkgs("RANN", "query_islands")
+  nn <- RANN::nn2(as.matrix(ref[, c("umap_1", "umap_2")]), as.matrix(query[, c("umap_1", "umap_2")]), k = k)$nn.idx
+  m <- matrix(islands[nn], nrow = nrow(nn))
+  apply(m, 1, function(x) {
+    x <- x[!is.na(x)]; if (!length(x)) return(NA_character_)
+    t <- table(x); if (max(t) >= min_share * k) names(t)[which.max(t)] else NA_character_
+  })
+}
+
+#' Reference islands to tag in one panel
+#'
+#' `mode`: `"none"`, `"auto"`, reference labels, or `"auto"` plus labels.
+#'
+#' * `auto`: only data cells in a dense patch of their own label count (at least `dense_n` cells of the label within
+#'   `dense_r`). A label's chunks are the islands holding at least `max(min_cells, min_share x its cells)` such
+#'   cells. When a chunk of at least `trigger_share` of the label's cells sits on an island of another lineage (one
+#'   colour landing somewhere clearly different from the rest), that island and every reference island of the
+#'   label's own type are tagged. Chunks within a lineage do not trigger.
+#' * Named labels: every island of that label holding at least `min_cells` data cells, or its largest island.
+#'
+#' @param query Data cells with `umap_1`, `umap_2` and the label column.
+#' @param label_clm Name of the label column.
+#' @param q_islands Output of [query_islands()].
+#' @param islands Output of [reference_islands()].
+#' @param mode See above.
+#' @param min_cells,min_share,trigger_share,dense_n,dense_r Thresholds (see above).
+#' @param lineage Named vector label -> lineage (for example from the style table); `NULL` treats each label as its
+#'   own lineage.
+#' @param ignore Data labels never counted (grey tiers).
+#' @return Island ids to tag.
+#' @export
+choose_islands <- function(query, label_clm, q_islands, islands, mode = "none", min_cells = 20L, min_share = 0.02,
+                           lineage = NULL, dense_n = 10L, dense_r = 1, trigger_share = 0.05,
+                           ignore = c("Excluded", "QC_removed", "Suspect", "pruned", "Unmapped")) {
+  if (identical(mode, "none") || !length(mode)) return(character(0))
+  need_pkgs("RANN", "choose_islands")
+  out <- character(0)
+  dense <- rep(FALSE, nrow(query))
+  for (l in unique(query[[label_clm]])) {
+    i <- which(query[[label_clm]] == l); if (length(i) <= dense_n) next
+    xy <- as.matrix(query[i, c("umap_1", "umap_2")])
+    nn <- RANN::nn2(xy, xy, k = dense_n + 1L, searchtype = "radius", radius = dense_r)$nn.idx
+    dense[i] <- nn[, dense_n + 1L] > 0
+  }
+  keep <- !query[[label_clm]] %in% ignore & !is.na(q_islands) & dense
+  tab <- table(query[[label_clm]][keep], q_islands[keep])
+  lin_of <- function(x) if (is.null(lineage) || is.na(lineage[x])) x else lineage[[x]]
+  if ("auto" %in% mode) for (l in rownames(tab)) {
+    n_l <- sum(query[[label_clm]] == l)
+    cnt <- tab[l, ]; hit <- names(cnt)[cnt >= max(min_cells, min_share * n_l)]
+    off <- hit[vapply(sub("#.*$", "", hit), lin_of, "") != lin_of(l) & cnt[hit] >= trigger_share * n_l]
+    if (!length(off)) next
+    own <- unique(stats::na.omit(islands[startsWith(islands, paste0(l, "#"))]))
+    out <- c(out, off, own)
+  }
+  for (l in setdiff(mode, "auto")) {
+    own <- unique(stats::na.omit(islands[startsWith(islands, paste0(l, "#"))]))
+    if (!length(own)) next
+    n_on <- if (ncol(tab)) colSums(tab[, intersect(own, colnames(tab)), drop = FALSE]) else integer(0)
+    hit <- names(n_on)[n_on >= min_cells]
+    out <- c(out, if (length(hit)) hit else paste0(l, "#1"))
+  }
+  unique(out)
+}
+
+#' Tags and caption key for chosen islands
+#'
+#' One letter per reference label, in style order, shared across a figure's panels; a subscript when one label has
+#' several tagged islands (A1, A2).
+#'
+#' @param chosen Island ids from [choose_islands()], across all panels of the figure.
+#' @param style A table from [read_label_style()].
+#' @param key_prefix Text before the key.
+#' @return `list(tags = data frame (island, label, tag as plotmath), key = caption text or "")`.
+#' @export
+island_tags <- function(chosen, style, key_prefix = "Reference clusters: ") {
+  if (!length(chosen)) return(list(tags = data.frame(island = character(0), label = character(0), tag = character(0)), key = ""))
+  lab <- sub("#.*$", "", chosen); k <- as.integer(sub("^.*#", "", chosen))
+  st <- style_for(style, lab); labs <- st$label[st$label %in% lab]
+  if (length(labs) > 26) stop("more than 26 reference labels to tag")
+  letter <- stats::setNames(LETTERS[seq_along(labs)], labs)
+  multi <- names(which(table(lab) > 1))
+  d <- data.frame(island = chosen, label = lab, k = k)
+  d <- d[order(match(d$label, labs), d$k), ]
+  d$sub <- stats::ave(d$k, d$label, FUN = function(x) rank(x))
+  d$tag <- ifelse(d$label %in% multi, sprintf("bold(%s)[%d]", letter[d$label], d$sub), sprintf("bold(%s)", letter[d$label]))
+  key <- paste(sprintf("%s: %s", letter[labs], st$display[match(labs, st$label)]), collapse = ", ")
+  list(tags = d[, c("island", "label", "tag")], key = paste0(key_prefix, key, "."))
+}
+
+#' Add reference-cluster tags to a panel
+#'
+#' Redraws the tagged islands' reference cells in a darker colour (under the data cells) and places each tag on the
+#' island cell nearest the upper-left corner of its bulk (15th percentile of x, 85th of y), in the same repelled
+#' layer as the panel's on-plot names.
+#'
+#' @param g A panel from [umap_label_panel()].
+#' @param ref,islands Reference cells and their islands.
+#' @param tags Rows of [island_tags()]`$tags` for this panel.
+#' @param bg_style Unused; kept for a matching call signature with [umap_label_panel()].
+#' @param bg_size,alpha,highlight_colour Point size, alpha and colour of highlighted reference cells.
+#' @param tag_size,tag_colour Tag text size and colour.
+#' @return The panel with tags.
+#' @export
+add_island_tags <- function(g, ref, islands, tags, bg_style = umap_backgrounds$sand, bg_size = 0.35, alpha = 0.6,
+                            tag_size = 3.2, highlight_colour = "#B5A68C", tag_colour = "grey20") {
+  if (!nrow(tags)) return(g)
+  hi <- ref[islands %in% tags$island, c("umap_1", "umap_2")]
+  pos <- do.call(rbind, lapply(seq_len(nrow(tags)), function(j) {
+    p <- ref[islands %in% tags$island[j], ]
+    cx <- stats::quantile(p$umap_1, 0.15); cy <- stats::quantile(p$umap_2, 0.85)
+    q <- p[which.min((p$umap_1 - cx)^2 + (p$umap_2 - cy)^2), ]
+    data.frame(umap_1 = q$umap_1, umap_2 = q$umap_2, label = tags$tag[j], colour = tag_colour, size = tag_size)
+  }))
+  layer <- ggplot2::geom_point(data = hi, ggplot2::aes(.data$umap_1, .data$umap_2), inherit.aes = FALSE,
+                               colour = highlight_colour, alpha = alpha, size = bg_size, stroke = 0, show.legend = FALSE)
+  old <- attr(g, "on_plot_labels")
+  if (is.null(old)) old <- pos[0, ]
+  is_lab <- vapply(g$layers, function(l) inherits(l$geom, "GeomLabelRepel"), logical(1))
+  g$layers <- g$layers[!is_lab]
+  g$layers <- append(g$layers, list(layer), after = 1)
+  all <- rbind(old, pos)
+  g + on_plot_labels(all$umap_1, all$umap_2, all$label, all$colour, all$size)
+}
+
+#' Tag a figure's panels
+#'
+#' Finds islands per panel's reference layout, chooses islands per panel ([choose_islands()]), assigns letters
+#' shared across panels ([island_tags()]) and adds the tags ([add_island_tags()]).
+#'
+#' @param panels List of `list(g = panel from umap_label_panel(), ref = reference cells (umap_1, umap_2, label_main),
+#'   query = data cells, label_clm = label column name)`.
+#' @param style A table from [read_label_style()].
+#' @param mode,min_cells Passed to [choose_islands()].
+#' @param bg_style Passed to [add_island_tags()].
+#' @return `list(panels = tagged ggplots, key = caption key or "")`.
+#' @export
+tag_figure <- function(panels, style, mode = "none", min_cells = 20L, bg_style = umap_backgrounds$sand) {
+  if (identical(mode, "none")) return(list(panels = lapply(panels, `[[`, "g"), key = ""))
+  isl <- lapply(panels, function(p) reference_islands(p$ref))
+  chosen <- lapply(seq_along(panels), function(j) {
+    p <- panels[[j]]
+    choose_islands(p$query, p$label_clm, query_islands(p$query, p$ref, isl[[j]]), isl[[j]], mode, min_cells,
+                   lineage = stats::setNames(style$lineage, style$label))
+  })
+  tg <- island_tags(unique(unlist(chosen)), style)
+  out <- lapply(seq_along(panels), function(j) add_island_tags(panels[[j]]$g, panels[[j]]$ref, isl[[j]],
+                                                               tg$tags[tg$tags$island %in% chosen[[j]], ], bg_style = bg_style))
+  list(panels = out, key = tg$key)
+}
+
+need_pkgs <- function(pkgs, fn) {
+  miss <- pkgs[!vapply(pkgs, requireNamespace, logical(1), quietly = TRUE)]
+  if (length(miss)) stop(fn, "() needs package(s): ", paste(miss, collapse = ", "))
+}

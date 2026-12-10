@@ -1,0 +1,23 @@
+# Example label style table (pirlyplots): main cell-type labels of the lab's lung-breast-pleura SingleR reference
+# (references/singler build/label_style.tsv, 2026-12-10). Format: ?read_label_style.
+label	display	lineage	order	colour_multi	colour_single	draw_layer
+T_cells	T Cells	tnk	1	#0072B2	#0072B2	3
+NK_cells	NK Cells	tnk	2	#56B4E9	#E69F00	3
+B_cells	B Cells	bcell	3	#762A83	#009E73	3
+Plasma_cells	Plasma Cells	bcell	4	#C2A5CF	#CC79A7	3
+Monocytes	Monocytes	myeloid	5	#E69F00	#0072B2	3
+Macrophages	Macrophages	myeloid	6	#D55E00	#E69F00	3
+Dendritic_cells	Dendritic Cells	myeloid	7	#F0E442	#009E73	3
+Neutrophils	Neutrophils	myeloid	8	#993404	#D55E00	3
+Mast_cells	Mast Cells	myeloid	9	#FB9A99	#CC79A7	3
+Endothelial_cells	Endothelial Cells	endothelial	10	#01665E	#01665E	3
+Fibroblasts	Fibroblasts	stromal	11	#1B7837	#0072B2	3
+Pericytes	Pericytes	stromal	12	#A6DBA0	#E69F00	3
+Smooth_muscle_cells	Smooth Muscle Cells	stromal	13	#5AAE61	#009E73	3
+Mesothelial_cells	Mesothelial Cells	mesothelial	14	#C51B7D	#C51B7D	3
+Carcinoma_cells	Carcinoma Cells	carcinoma	15	#3B2314	#3B2314	3
+pruned	Pruned (No Label)	other	96	#9E9E9E	#9E9E9E	2
+Suspect	Suspect (Pruned or Off-Cluster)	other	97	#8C8C8C	#8C8C8C	2
+QC_removed	Removed by QC	other	98	#BDBDBD	#BDBDBD	1
+Excluded	No Label or Removed by QC	other	95	#BDBDBD	#BDBDBD	1
+Unmapped	Unmapped	other	99	#D9D9D9	#D9D9D9	2

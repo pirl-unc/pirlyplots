@@ -1,0 +1,34 @@
+Package: pirlyplots
+Title: Shared Plotting Methods of the Personalized Immunotherapy Research Lab
+Version: 0.0.0.9000
+Authors@R:
+    person(given = "Nathan",
+           family = "Wheeler",
+           role = c("aut", "cre"),
+           email = "regenernate@gmail.com")
+Description: The lab's shared plotting code for R and ggplot2: the standard theme, colour palettes and colour
+    helpers, a label style table format (display names, legend order, colours, draw order), fixed-size panel
+    pagination, a references page for report PDFs, and cell-embedding (UMAP) panels drawn on a reference layout
+    with reference-cluster tags. Not tied to any one project, workflow or pipeline.
+URL: https://github.com/pirl-unc/pirlyplots
+BugReports: https://github.com/pirl-unc/pirlyplots/issues
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.1)
+Imports:
+    ggplot2 (>= 3.5.0),
+    ggrepel (>= 0.9.0),
+    rlang,
+    grid,
+    grDevices,
+    stats,
+    utils
+Suggests:
+    colorspace,
+    igraph,
+    patchwork,
+    RANN,
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.2
