@@ -6,3 +6,4 @@
 * Changes in the move: `plot_text_theme` is a function (was a theme object); `shared_colors` is a list (was an
   environment); `load_plot_style()` (sourcing style files from a folder) is not included, since a package replaces
   the folder; grey tier names and the lymphoid lineage grouping are parameters with the old values as defaults.
+* The tag caption key states the automatic rule (share of a sample label on another lineage's cluster).

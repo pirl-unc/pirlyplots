@@ -9,6 +9,7 @@ tag_figure(
   style,
   mode = "none",
   min_cells = 20L,
+  trigger_share = 0.05,
   bg_style = umap_backgrounds$sand
 )
 }
@@ -17,7 +18,7 @@ tag_figure(
 
 \item{style}{A table from \code{\link[=read_label_style]{read_label_style()}}.}
 
-\item{mode, min_cells}{Passed to \code{\link[=choose_islands]{choose_islands()}}.}
+\item{mode, min_cells, trigger_share}{Passed to \code{\link[=choose_islands]{choose_islands()}}.}
 
 \item{bg_style}{Passed to \code{\link[=add_island_tags]{add_island_tags()}}.}
 }

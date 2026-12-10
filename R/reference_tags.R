@@ -131,10 +131,15 @@ choose_islands <- function(query, label_clm, q_islands, islands, mode = "none", 
 #'
 #' @param chosen Island ids from [choose_islands()], across all panels of the figure.
 #' @param style A table from [read_label_style()].
-#' @param key_prefix Text before the key.
+#' @param key_prefix Text before the key; `NULL` builds it from `mode` and `trigger_share`, stating the automatic
+#'   rule when `mode` includes `"auto"`.
+#' @param mode,trigger_share As passed to [choose_islands()], for the default `key_prefix`.
 #' @return `list(tags = data frame (island, label, tag as plotmath), key = caption text or "")`.
 #' @export
-island_tags <- function(chosen, style, key_prefix = "Reference clusters: ") {
+island_tags <- function(chosen, style, key_prefix = NULL, mode = "auto", trigger_share = 0.05) {
+  if (is.null(key_prefix)) key_prefix <- if ("auto" %in% mode) sprintf(paste0(
+    "Reference clusters, tagged where %s%% or more of a sample label's cells fall on a cluster of another lineage ",
+    "(every cluster of that label is then tagged): "), format(100 * trigger_share)) else "Reference clusters: "
   if (!length(chosen)) return(list(tags = data.frame(island = character(0), label = character(0), tag = character(0)), key = ""))
   lab <- sub("#.*$", "", chosen); k <- as.integer(sub("^.*#", "", chosen))
   st <- style_for(style, lab); labs <- st$label[st$label %in% lab]
@@ -192,19 +197,20 @@ add_island_tags <- function(g, ref, islands, tags, bg_style = umap_backgrounds$s
 #' @param panels List of `list(g = panel from umap_label_panel(), ref = reference cells (umap_1, umap_2, label_main),
 #'   query = data cells, label_clm = label column name)`.
 #' @param style A table from [read_label_style()].
-#' @param mode,min_cells Passed to [choose_islands()].
+#' @param mode,min_cells,trigger_share Passed to [choose_islands()].
 #' @param bg_style Passed to [add_island_tags()].
 #' @return `list(panels = tagged ggplots, key = caption key or "")`.
 #' @export
-tag_figure <- function(panels, style, mode = "none", min_cells = 20L, bg_style = umap_backgrounds$sand) {
+tag_figure <- function(panels, style, mode = "none", min_cells = 20L, trigger_share = 0.05,
+                       bg_style = umap_backgrounds$sand) {
   if (identical(mode, "none")) return(list(panels = lapply(panels, `[[`, "g"), key = ""))
   isl <- lapply(panels, function(p) reference_islands(p$ref))
   chosen <- lapply(seq_along(panels), function(j) {
     p <- panels[[j]]
     choose_islands(p$query, p$label_clm, query_islands(p$query, p$ref, isl[[j]]), isl[[j]], mode, min_cells,
-                   lineage = stats::setNames(style$lineage, style$label))
+                   lineage = stats::setNames(style$lineage, style$label), trigger_share = trigger_share)
   })
-  tg <- island_tags(unique(unlist(chosen)), style)
+  tg <- island_tags(unique(unlist(chosen)), style, mode = mode, trigger_share = trigger_share)
   out <- lapply(seq_along(panels), function(j) add_island_tags(panels[[j]]$g, panels[[j]]$ref, isl[[j]],
                                                                tg$tags[tg$tags$island %in% chosen[[j]], ], bg_style = bg_style))
   list(panels = out, key = tg$key)

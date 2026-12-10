@@ -4,14 +4,23 @@
 \alias{island_tags}
 \title{Tags and caption key for chosen islands}
 \usage{
-island_tags(chosen, style, key_prefix = "Reference clusters: ")
+island_tags(
+  chosen,
+  style,
+  key_prefix = NULL,
+  mode = "auto",
+  trigger_share = 0.05
+)
 }
 \arguments{
 \item{chosen}{Island ids from \code{\link[=choose_islands]{choose_islands()}}, across all panels of the figure.}
 
 \item{style}{A table from \code{\link[=read_label_style]{read_label_style()}}.}
 
-\item{key_prefix}{Text before the key.}
+\item{key_prefix}{Text before the key; \code{NULL} builds it from \code{mode} and \code{trigger_share}, stating the automatic
+rule when \code{mode} includes \code{"auto"}.}
+
+\item{mode, trigger_share}{As passed to \code{\link[=choose_islands]{choose_islands()}}, for the default \code{key_prefix}.}
 }
 \value{
 \verb{list(tags = data frame (island, label, tag as plotmath), key = caption text or "")}.
