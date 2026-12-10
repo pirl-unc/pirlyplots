@@ -3,3 +3,4 @@
 .RData
 *.Rcheck/
 pirlyplots_*.tar.gz
+reference_figures/
