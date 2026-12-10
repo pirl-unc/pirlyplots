@@ -48,9 +48,13 @@ style_for <- function(style, labels, lineage_groups = list(lymphoid = c("tnk", "
   present <- unique(as.character(labels))
   known <- style[style$label %in% present, ]
   extra <- setdiff(present, style$label)
-  if (length(extra)) known <- rbind(known, data.frame(label = extra, display = gsub("_", " ", extra), lineage = "other",
-                                    order = 1000L + seq_along(extra), colour_multi = "#9E9E9E", colour_single = "#9E9E9E",
-                                    draw_layer = 3L)[, names(known)])
+  if (length(extra)) {
+    # all-NA rows of the table itself, so any extra columns the table carries come through as NA
+    add <- style[rep(NA_integer_, length(extra)), , drop = FALSE]
+    add$label <- extra; add$display <- gsub("_", " ", extra); add$lineage <- "other"
+    add$order <- 1000L + seq_along(extra); add$colour_multi <- add$colour_single <- "#9E9E9E"; add$draw_layer <- 3L
+    known <- rbind(known, add[names(known)])
+  }
   known <- known[order(known$order), ]
   grp <- known$lineage
   for (g in names(lineage_groups)) grp[grp %in% lineage_groups[[g]]] <- g
