@@ -220,8 +220,3 @@ tag_figure <- function(panels, style, mode = "none", min_cells = 20L, trigger_sh
                                                                tg$tags[tg$tags$island %in% chosen[[j]], ], bg_style = bg_style))
   list(panels = out, key = tg$key)
 }
-
-need_pkgs <- function(pkgs, fn) {
-  miss <- pkgs[!vapply(pkgs, requireNamespace, logical(1), quietly = TRUE)]
-  if (length(miss)) stop(fn, "() needs package(s): ", paste(miss, collapse = ", "))
-}

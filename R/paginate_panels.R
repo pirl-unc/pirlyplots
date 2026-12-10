@@ -23,7 +23,7 @@
 paginate_panels <- function(plots, panel_w, panel_h, page_w, page_h, margin_w = 0.9, margin_h = 0.9,
                             ncol = NULL, guides = "collect") {
   stopifnot(length(plots) > 0, panel_w > 0, panel_h > 0)
-  if (!requireNamespace("patchwork", quietly = TRUE)) stop("paginate_panels() needs the patchwork package")
+  need_pkgs("patchwork", "paginate_panels")
   cell_w <- panel_w + margin_w; cell_h <- panel_h + margin_h
   max_col <- max(1L, floor(page_w / cell_w)); max_row <- max(1L, floor(page_h / cell_h))
   ncol <- if (is.null(ncol)) min(max_col, length(plots)) else min(ncol, max_col)

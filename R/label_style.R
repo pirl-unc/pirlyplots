@@ -71,15 +71,11 @@ style_for <- function(style, labels, lineage_groups = list(lymphoid = c("tnk", "
 #' @examples
 #' readable_text_colour(c("#F0E442", "#0072B2"))
 readable_text_colour <- function(hex, min_contrast = 4.5) {
-  if (!requireNamespace("colorspace", quietly = TRUE)) stop("readable_text_colour() needs the colorspace package")
-  lum <- function(h) {
-    v <- grDevices::col2rgb(h)[, 1] / 255
-    v <- ifelse(v <= 0.03928, v / 12.92, ((v + 0.055) / 1.055)^2.4)
-    sum(c(0.2126, 0.7152, 0.0722) * v)
-  }
+  need_pkgs("colorspace", "readable_text_colour")
   vapply(hex, function(h0) {
     h <- h0; a <- 0
-    while (1.05 / (lum(h) + 0.05) < min_contrast && a < 0.95) { a <- a + 0.05; h <- colorspace::darken(h0, a) }
+    # contrast with white is (1 + 0.05) / (L + 0.05); darken in 5% steps until it is enough
+    while (1.05 / (relative_luminance(h) + 0.05) < min_contrast && a < 0.95) { a <- a + 0.05; h <- colorspace::darken(h0, a) }
     h
   }, character(1), USE.NAMES = FALSE)
 }

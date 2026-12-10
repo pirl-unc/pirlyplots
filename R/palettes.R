@@ -21,11 +21,8 @@
 #' shared_colors$tile_text_color(c("#000000", "#FFFFFF"))
 shared_colors <- local({
 
-
-  # --- Okabe-Ito 8-color categorical base (Okabe & Ito 2002; Wong, Nature Methods 2011) ---
-  # Colorblind-safe under protanopia/deuteranopia/tritanopia. Use directly for any nominal
-  # categorical variable with <=8 levels that doesn't fit the family-shaded cell-type scheme
-  # below (e.g. individual "Other" compartment subtypes).
+  # Okabe-Ito eight-colour categorical base (Okabe & Ito 2002; Wong 2011): distinguishable under protanopia,
+  # deuteranopia and tritanopia, for any nominal variable with up to eight levels.
   okabe_ito_8 <- c(
     black          = "#000000",
     orange         = "#E69F00",
@@ -37,16 +34,10 @@ shared_colors <- local({
     reddish_purple = "#CC79A7"
   )
 
-
-  # Builds an n-color palette by lightening/darkening one anchor hue in HCL space (perceptually
-  # even steps, unlike base R's adjustcolor()) - requires the colorspace package. Steps are
-  # centered on the anchor (n odd includes the anchor itself unshaded); amount is the max
-  # %lighten/%darken applied at the extremes.
-  # Usage: shared_colors$family_shade_palette(shared_colors$okabe_ito_8["blue"], n = 5)
+  # Shades of one hue for subtypes of one family: lightened and darkened in HCL space, whose steps look even (base
+  # adjustcolor() does not), centred on the anchor (odd n includes it unshaded); amount is the largest % change.
   family_shade_palette <- function(anchor_hex, n, amount = 40) {
-    if (!requireNamespace("colorspace", quietly = TRUE)) {
-      stop("family_shade_palette() requires the colorspace package")
-    }
+    need_pkgs("colorspace", "family_shade_palette")
     if (n == 1) return(unname(anchor_hex))
     steps <- seq(-amount, amount, length.out = n)
     vapply(steps, function(s) {
@@ -55,51 +46,28 @@ shared_colors <- local({
     }, character(1))
   }
 
-
-  # --- Diverging (polarity) data: log2FC, Spearman rho, GAM effect direction ---
-  # ColorBrewer's PuOr, a Brewer-verified colorblind-safe diverging pair (avoids red/green, the
-  # specific CVD failure mode) - orange = one pole, purple = other, off-white/gray midpoint.
-  # 7-step reference; interpolate with colorRampPalette(diverging_puor)(n) for a continuous
-  # scale, or take the outer 2 steps of each arm for a simple 4-5 tier version.
+  # Diverging data (log2 fold change, correlation): ColorBrewer PuOr avoids the red/green pair that colour-blind
+  # readers lose. Seven steps; interpolate with colorRampPalette() for a continuous scale.
   diverging_puor <- c("#b35806", "#f1a340", "#fee0b6", "#f7f7f7", "#d8daeb", "#998ec3", "#542788")
 
-
-  # --- Ordinal discrete tiers (e.g. p-value significance tiers) ---
-  # Single hue, monotone lightness, light->dark = low->high magnitude - the "ordinal" job, not
-  # categorical. The darkest step was once lightened from #67000d (too dark for fixed-black overlay text); its labels
-  # are white (p_tier_text_col), so it was darkened again 2026-11-04, and p < 0.1 lightened, because #a3232f / #cb181d
-  # (CIE L* 36 / 43) were hard to tell apart as plot points. Now L* 25 / 53 / 71 / 87 for the four tested tiers.
+  # Ordinal tiers: one hue, lightness falling with significance. The darkest tier takes white labels, so it can be dark;
+  # p < 0.1 sits far enough from it (CIE L* 25 / 53 / 71 / 87 for the four tested tiers) to tell apart as points.
   p_tier_levels <- c("p < 0.05", "p < 0.1", "p < 0.2", "p >= 0.2", "Not Tested")
   p_tier_col    <- stats::setNames(c("#7a0610", "#e8412f", "#fc9272", "grey85", "grey97"), p_tier_levels)
 
-  # Per-tier label text color, hardcoded (decided 2026-07-27) rather than derived from
-  # tile_text_color() below - Nathan found the p<0.2 tile (#fc9272, a medium pink) needed black
-  # text even though it sits close to tile_text_color()'s luminance switchover point, and rather
-  # than guess-and-check a new global threshold (which would need re-validating against every
-  # other tile color, here and anywhere else tile_text_color() is later reused), this 5-entry
-  # vector is just hand-set to what's confirmed correct for THIS ramp specifically. Revisit
-  # tile_text_color()'s general threshold only if/when a future ramp needs it calibrated properly.
+  # Label text per tier, set by hand: tile_text_color() puts white on the p < 0.2 tile, which needs black, and a new
+  # global threshold would have to be re-checked against every other ramp.
   p_tier_text_col <- stats::setNames(c("white", "white", "black", "black", "black"), p_tier_levels)
 
-  # BH q tiers on the same ramp (relabelled for q), plus "Not in BH Family": fitted and reported with a nominal p but
-  # outside the multiple-testing family, so it has no q (e.g. the Luminex panel level beside its analytes). White fill;
-  # plots also give it its own point shape, since white sits close to "Not Tested" grey97 (2026-11-02).
+  # BH q tiers on the same ramp, plus "Not in BH Family" (reported with a nominal p but outside the multiple-testing
+  # family, so no q): white, and plots also give it its own point shape since white is close to "Not Tested" grey97.
   q_tier_levels <- c("q < 0.05", "q < 0.1", "q < 0.2", "q >= 0.2", "Not Tested", "Not in BH Family")
   q_tier_col    <- stats::setNames(c(unname(p_tier_col), "white"), q_tier_levels)
 
-  # General-purpose per-tile contrast-aware label color, for future plots (not currently used by
-  # the p-value tier heatmap - see p_tier_text_col above) - WCAG relative luminance of
-  # `fill_hex`; returns "white" for dark fills, "black" for light fills. threshold = 0.5 is the
-  # standard WCAG-adjacent cutoff (not the formal WCAG contrast ratio itself, which needs both
-  # colors - this is the simpler "which single color reads on this background" heuristic used
-  # for value-label overlays). NOT yet calibrated against real tile colors beyond the p-value
-  # ramp above (where it under-called black - see p_tier_text_col) - treat this threshold as a
-  # starting point, not a validated default, until it's checked against whatever ramp uses it.
+  # Black or white text for a fill by relative luminance: a single-colour heuristic, not the WCAG contrast ratio.
+  # The threshold is a starting point, not calibrated (it under-calls black on the p-tier ramp, see p_tier_text_col).
   tile_text_color <- function(fill_hex, threshold = 0.5) {
-    rgb_vals  <- grDevices::col2rgb(fill_hex) / 255
-    linear    <- ifelse(rgb_vals <= 0.03928, rgb_vals / 12.92, ((rgb_vals + 0.055) / 1.055)^2.4)
-    luminance <- 0.2126 * linear["red", ] + 0.7152 * linear["green", ] + 0.0722 * linear["blue", ]
-    ifelse(luminance > threshold, "black", "white")
+    ifelse(relative_luminance(fill_hex) > threshold, "black", "white")
   }
 
   list(okabe_ito_8 = okabe_ito_8, family_shade_palette = family_shade_palette, diverging_puor = diverging_puor,
