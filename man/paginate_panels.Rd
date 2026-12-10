@@ -13,7 +13,11 @@ paginate_panels(
   margin_w = 0.9,
   margin_h = 0.9,
   ncol = NULL,
-  guides = "collect"
+  guides = "collect",
+  max_ncol = Inf,
+  max_nrow = Inf,
+  balance = FALSE,
+  legend_w = 0
 )
 }
 \arguments{
@@ -25,21 +29,32 @@ paginate_panels(
 
 \item{margin_w, margin_h}{Space per panel for axis labels, strips and titles, in inches.}
 
-\item{ncol}{Panels per row; \code{NULL} fits as many as the page width allows.}
+\item{ncol}{Panels per row; \code{NULL} fits as many as the page width (and \code{max_ncol}) allows.}
 
 \item{guides}{Passed to \code{\link[patchwork:wrap_plots]{patchwork::wrap_plots()}}.}
+
+\item{max_ncol, max_nrow}{Most panel columns and rows per page.}
+
+\item{balance}{Spread panels evenly over the pages (see above).}
+
+\item{legend_w}{Width in inches kept beside the panels for a collected legend.}
 }
 \value{
 A list: \code{pages} (patchwork pages), \code{width} and \code{height} (the size to save every page at), \code{ncol}, \code{nrow},
-\code{per_page}.
+\code{per_page} (cells per page, \code{ncol * nrow}), \code{counts} (panels on each page).
 }
 \description{
 Lays out a variable number of plots as pages of fixed-size panels: every panel has the same plotted size on every
-page, a page holds as many panels as fit inside the maximum page size, and a short last page keeps that panel size
-instead of stretching to fill the page.
+page, a page holds as many panels as fit inside the maximum page size (and inside \code{max_ncol} x \code{max_nrow}), and a
+short last page keeps that panel size instead of stretching to fill the page.
 }
 \details{
-Origin: the lab's shared plotting folder (\code{paginate_panels.R}, 2026-11-17).
+With \code{balance = TRUE} the panels are spread evenly over the fewest pages that hold them, and every page uses the
+smallest grid within the limits that holds that share (7 panels with a 2 x 3 limit: two pages of 4 and 3 on a
+2 x 2 grid, not 6 and 1). Wider grids are preferred among grids of equal size.
+
+Origin: the lab's shared plotting folder (\code{paginate_panels.R}, 2026-11-17); \code{max_ncol}, \code{max_nrow}, \code{balance} and
+\code{legend_w} added 2026-12-10.
 }
 \examples{
 \dontrun{

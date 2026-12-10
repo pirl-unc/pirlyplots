@@ -77,3 +77,44 @@ test_that("grey tiers come from lineage other; unlisted labels are not grey tier
   s <- style_for(st, c("T_cells", "New_type"))
   expect_equal(s$lineage[s$label == "New_type"], "unlisted")
 })
+
+test_that("paginate_panels balances panels over pages within the grid limits", {
+  skip_if_not_installed("patchwork")
+  plots <- lapply(1:7, function(i) ggplot2::ggplot())
+  pg <- paginate_panels(plots, panel_w = 2.5, panel_h = 2.5, page_w = 11, page_h = 8.5, max_ncol = 3, max_nrow = 2,
+                        balance = TRUE)
+  expect_equal(length(pg$pages), 2)
+  expect_equal(pg$counts, c(4, 3))
+  expect_equal(c(pg$ncol, pg$nrow), c(2, 2))
+  expect_equal(pg$per_page, 4)
+  # unbalanced keeps the old behaviour: full pages first
+  pg2 <- paginate_panels(plots, panel_w = 2.5, panel_h = 2.5, page_w = 11, page_h = 8.5, max_ncol = 3, max_nrow = 2)
+  expect_equal(pg2$counts, c(6, 1))
+})
+
+test_that("page_grid picks the smallest, widest grid within the limits", {
+  expect_equal(unname(page_grid(4, 3, 2)), c(2, 2))
+  expect_equal(unname(page_grid(3, 3, 2)), c(3, 1))
+  expect_equal(unname(page_grid(5, 3, 2)), c(3, 2))
+  expect_equal(unname(page_grid(1, 3, 2)), c(1, 1))
+})
+
+test_that("umap_pages writes one PDF page per balanced page", {
+  skip_if_not_installed("patchwork"); skip_if_not_installed("ggrastr")
+  d <- data.frame(umap_1 = rnorm(50), umap_2 = rnorm(50))
+  plots <- lapply(1:7, function(i) ggplot2::ggplot(d, ggplot2::aes(umap_1, umap_2)) + ggplot2::geom_point())
+  f <- tempfile(fileext = ".pdf")
+  pg <- umap_pages(plots, f)
+  expect_true(file.exists(f))
+  expect_equal(pg$counts, c(4, 3))
+  expect_gt(pg$width, pg$height)   # landscape
+})
+
+test_that("umap_pages keeps the page size with a caption", {
+  skip_if_not_installed("patchwork"); skip_if_not_installed("ggrastr")
+  d <- data.frame(umap_1 = rnorm(20), umap_2 = rnorm(20))
+  plots <- lapply(1:3, function(i) ggplot2::ggplot(d, ggplot2::aes(umap_1, umap_2)) + ggplot2::geom_point())
+  pg <- umap_pages(plots, tempfile(fileext = ".pdf"), caption = paste(rep("word", 80), collapse = " "))
+  expect_equal(c(pg$width, pg$height), c(11, 8.5))
+  expect_equal(c(pg$ncol, pg$nrow), c(3, 1))
+})

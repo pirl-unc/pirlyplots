@@ -8,7 +8,8 @@ tied to any one project, workflow or pipeline:
   type (`read_label_style()`, `style_for()`);
 * fixed-size panel pagination and a references page for report PDFs (`paginate_panels()`, `reference_page`);
 * embedding (UMAP) panels drawn on a reference layout, with on-plot names and reference-cluster tags
-  (`umap_label_panel()`, `umap_group_panel()`, `tag_figure()`).
+  (`umap_label_panel()`, `umap_group_panel()`, `tag_figure()`), and multi-panel embedding figures as
+  landscape PDF pages of at most 2 x 3 panels, balanced across pages, points rasterised (`umap_pages()`).
 
 More plot types will be added. Code that builds models or computes embeddings lives with the analyses that own them
 (for example the lab's SingleR reference repository builds the reference UMAP models); this package only draws.
@@ -21,7 +22,7 @@ remotes::install_github("pirl-unc/pirlyplots", ref = "<tag>")    # a tagged rele
 ```
 
 Imports ggplot2, ggrepel, colorspace and rlang. Suggested, and needed by some functions: patchwork
-(`paginate_panels()`), RANN and igraph (reference-cluster tags).
+(`paginate_panels()`, `umap_pages()`), ggrastr (`umap_pages()`), RANN and igraph (reference-cluster tags).
 
 ## Use
 
