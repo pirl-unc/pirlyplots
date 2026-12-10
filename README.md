@@ -38,3 +38,17 @@ the help pages (`?umap_label_panel`, `?tag_figure`) for the drawing rules.
 ## Licence
 
 MIT (`LICENSE.md`).
+
+## Known gaps (v0.1.0)
+
+Recorded by the audit before v0.1.0, not yet addressed:
+
+* `tag_figure()` does not expose the island, density or query thresholds of the functions it calls.
+* The highlight point size of tagged clusters ignores the panel's background point size; `add_island_tags()` removes
+  every label-repel layer, including one a caller added.
+* `umap_label_panel()` and `label_medians()` fail on empty data.
+* `umap_group_panel()` orders and names its arguments differently from `umap_label_panel()` and has no `limits`.
+* `paginate_panels()` leaves no width for a collected legend and does not reject `ncol <= 0`.
+* `reference_page` does not wrap bold headings and checks only vertical overflow.
+* No input validation in `family_shade_palette()` (`n`) or `read_label_style()` (order, colours).
+* No `q_tier_text_col` to match `p_tier_text_col`.
