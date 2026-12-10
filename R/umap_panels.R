@@ -1,3 +1,11 @@
+# Legend guide, axis titles, theme and axis/grid blanking shared by every embedding panel, so all panels look alike.
+embedding_decor <- function(title, theme_obj) {
+  list(ggplot2::guides(colour = ggplot2::guide_legend(override.aes = list(size = 2.5, alpha = 1))),
+       ggplot2::labs(title = title, x = "UMAP 1", y = "UMAP 2"), theme_obj,
+       ggplot2::theme(axis.text = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank(),
+                      panel.grid = ggplot2::element_blank(), plot.title = ggplot2::element_text(size = 10)))
+}
+
 #' Reference background styles for embedding panels
 #'
 #' `sand`: a pale non-grey tint, so reference cells are not confused with grey label tiers; `faint`: faint grey.
@@ -109,14 +117,15 @@ umap_label_panel <- function(d, label_clm, style, title, theme_obj = standard_th
   d$.lab <- factor(as.character(d[[label_clm]]), levels = st$label)
   d$.alpha <- ifelse(d$.lab %in% faint_labels, 0.3, 0.7)
   d <- d[sample(nrow(d)), ]
-  n_lab <- as.numeric(table(d$.lab)[as.character(d$.lab)])
-  d <- d[order(st$draw_layer[match(as.character(d$.lab), st$label)],
-               if (order == "size") -n_lab else rep(0, nrow(d))), ]
+  size_key <- if (order == "size") -as.numeric(table(d$.lab)[as.character(d$.lab)]) else rep(0, nrow(d))
+  d <- d[order(st$draw_layer[match(as.character(d$.lab), st$label)], size_key), ]
   med <- label_medians(d, ".lab")
   med <- med[med$n >= min_label_cells & !med$label %in% unnamed_labels, ]
-  med$text <- paste0(st$display[match(med$label, st$label)],
-                     if (show_counts) paste0(" (", trimws(format(med$n, big.mark = ",")), ")") else "")
-  med$text_colour <- readable_text_colour(st$colour[match(med$label, st$label)])
+  i <- match(med$label, st$label)
+  lab <- data.frame(umap_1 = med$umap_1, umap_2 = med$umap_2,
+                    label = plotmath_string(paste0(st$display[i], if (show_counts)
+                      paste0(" (", trimws(format(med$n, big.mark = ",")), ")") else "")),
+                    colour = readable_text_colour(st$colour[i]), size = rep(label_text_size, nrow(med)))
   values <- stats::setNames(st$colour, st$label); breaks <- st$label; disp <- st$display
   g <- ggplot2::ggplot(d, ggplot2::aes(.data$umap_1, .data$umap_2))
   if (!is.null(bg)) {
@@ -130,16 +139,12 @@ umap_label_panel <- function(d, label_clm, style, title, theme_obj = standard_th
                                show.legend = FALSE) +
     ggplot2::geom_point(data = keys, ggplot2::aes(colour = .data$.lab), alpha = 0, size = 1) +
     ggplot2::scale_alpha_identity() +
-    on_plot_labels(med$umap_1, med$umap_2, plotmath_string(med$text), med$text_colour, label_text_size) +
+    on_plot_labels(lab$umap_1, lab$umap_2, lab$label, lab$colour, lab$size) +
     ggplot2::scale_colour_manual(values = values, breaks = breaks, labels = disp, limits = breaks, name = legend_title,
                                  drop = FALSE) +
-    ggplot2::guides(colour = ggplot2::guide_legend(override.aes = list(size = 2.5, alpha = 1))) +
-    ggplot2::labs(title = title, x = "UMAP 1", y = "UMAP 2") + theme_obj +
-    ggplot2::theme(axis.text = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank(),
-                   panel.grid = ggplot2::element_blank(), plot.title = ggplot2::element_text(size = 10))
+    embedding_decor(title, theme_obj)
   if (!is.null(limits)) g <- g + ggplot2::coord_cartesian(xlim = limits$x, ylim = limits$y)
-  attr(g, "on_plot_labels") <- data.frame(umap_1 = med$umap_1, umap_2 = med$umap_2, label = plotmath_string(med$text),
-                                          colour = med$text_colour, size = rep(label_text_size, nrow(med)))
+  attr(g, "on_plot_labels") <- lab
   g
 }
 
@@ -165,8 +170,5 @@ umap_group_panel <- function(d, group_clm, colours, title, theme_obj = standard_
   }
   g + ggplot2::geom_point(ggplot2::aes(colour = .data[[group_clm]]), size = point_size, alpha = 0.6, stroke = 0) +
     ggplot2::scale_colour_manual(values = colours, breaks = names(colours), name = legend_title) +
-    ggplot2::guides(colour = ggplot2::guide_legend(override.aes = list(size = 2.5, alpha = 1))) +
-    ggplot2::labs(title = title, x = "UMAP 1", y = "UMAP 2") + theme_obj +
-    ggplot2::theme(axis.text = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank(),
-                   panel.grid = ggplot2::element_blank(), plot.title = ggplot2::element_text(size = 10))
+    embedding_decor(title, theme_obj)
 }
