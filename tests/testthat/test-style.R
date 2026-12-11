@@ -116,5 +116,19 @@ test_that("umap_pages keeps the page size with a caption", {
   plots <- lapply(1:3, function(i) ggplot2::ggplot(d, ggplot2::aes(umap_1, umap_2)) + ggplot2::geom_point())
   pg <- umap_pages(plots, tempfile(fileext = ".pdf"), caption = paste(rep("word", 80), collapse = " "))
   expect_equal(c(pg$width, pg$height), c(11, 8.5))
-  expect_equal(c(pg$ncol, pg$nrow), c(3, 1))
+  expect_equal(c(pg$ncol, pg$nrow), c(2, 2))   # 3 panels on 2 x 2, never 1 x 3
+})
+
+test_that("umap_pages puts 5-6 panels on one legal page and others on letter pages of at most 2 x 2", {
+  skip_if_not_installed("patchwork"); skip_if_not_installed("ggrastr")
+  d <- data.frame(umap_1 = rnorm(20), umap_2 = rnorm(20))
+  mk <- function(k) lapply(seq_len(k), function(i) ggplot2::ggplot(d, ggplot2::aes(umap_1, umap_2)) + ggplot2::geom_point())
+  p6 <- umap_pages(mk(6), tempfile(fileext = ".pdf"))
+  expect_equal(c(p6$width, p6$height, p6$ncol, p6$nrow, length(p6$pages)), c(14, 8.5, 3, 2, 1))
+  p5 <- umap_pages(mk(5), tempfile(fileext = ".pdf"))
+  expect_equal(c(p5$width, length(p5$pages)), c(14, 1))
+  p4 <- umap_pages(mk(4), tempfile(fileext = ".pdf"))
+  expect_equal(c(p4$width, p4$ncol, p4$nrow, length(p4$pages)), c(11, 2, 2, 1))
+  p9 <- umap_pages(mk(9), tempfile(fileext = ".pdf"))
+  expect_equal(c(p9$width, p9$ncol, p9$nrow), c(11, 2, 2)); expect_equal(p9$counts, c(3, 3, 3))
 })

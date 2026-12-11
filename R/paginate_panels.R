@@ -63,47 +63,61 @@ paginate_panels <- function(plots, panel_w, panel_h, page_w, page_h, margin_w = 
        per_page = per_page, counts = counts)
 }
 
-# Smallest grid within max_col x max_row holding k panels; among grids of equal size the wider one.
-page_grid <- function(k, max_col, max_row) {
+# Smallest grid within max_col x max_row holding k panels, with at most max_col_excess more columns than rows (so 3
+# panels take 2 x 2, not 1 x 3, at the default 1); among grids of equal size the wider one.
+page_grid <- function(k, max_col, max_row, max_col_excess = Inf) {
   g <- expand.grid(ncol = seq_len(max_col), nrow = seq_len(max_row))
-  g <- g[g$ncol * g$nrow >= k, ]
+  g <- g[g$ncol * g$nrow >= k & g$ncol - g$nrow <= max_col_excess, ]
+  if (!nrow(g)) stop("page_grid(): no grid within the limits holds ", k, " panels")
   g <- g[order(g$ncol * g$nrow, -g$ncol), ]
   c(ncol = g$ncol[1], nrow = g$nrow[1])
 }
 
 #' Pages of embedding panels, saved as a PDF
 #'
-#' The lab's layout for figures of several embedding (UMAP) panels: at most `max_nrow` x `max_ncol` (2 x 3) panels
-#' per landscape page, panels spread evenly over the fewest pages that hold them ([paginate_panels()] with
-#' `balance = TRUE`), square panels as large as the page allows for the grid chosen, every page saved at the full page size, and every point layer drawn as a
-#' raster image (`ggrastr::rasterise()`) so the PDF stays small while text, axes and legends stay vector.
+#' The lab's layout for figures of embedding (UMAP) panels, chosen from the number of panels:
+#' * up to 4 panels: letter landscape pages, at most 2 x 2 (3 panels on 2 x 2, never 1 x 3);
+#' * 5 or 6 panels: one legal landscape page, 2 x 3;
+#' * 7 or more: spread evenly over the fewest letter landscape pages of at most 2 x 2 (7: 4 then 3).
+#' Square panels as large as the page allows for the grid chosen, every page saved at the full page size, and every
+#' point layer drawn as a raster image (`ggrastr::rasterise()`) so the PDF stays small while text, axes and legends
+#' stay vector. `page_size`, `max_ncol` and `max_nrow` override the rule when given.
 #'
 #' @param plots List of ggplots, one per panel (for example from [umap_label_panel()]).
 #' @param file PDF path; every page goes into this one file.
-#' @param page_size Page size in inches, portrait (width, height).
+#' @param page_size Page size in inches, portrait (width, height); `NULL` follows the rule above.
 #' @param landscape Swap the page's width and height.
-#' @param max_ncol,max_nrow Most panel columns and rows per page.
+#' @param max_ncol,max_nrow Most panel columns and rows per page; `NULL` follows the rule above.
 #' @param margin_w,margin_h Space per panel for titles and axis labels, in inches.
 #' @param legend_w Width in inches kept for a collected legend (0 when panels carry no legend).
 #' @param raster_dpi Resolution of the rasterised point layers; `NULL` draws them as vectors.
 #' @param guides Passed to [patchwork::wrap_plots()].
+#' @param max_col_excess Most columns beyond the row count in a page's grid (1: 3 panels go on 2 x 2, not 1 x 3).
 #' @param caption Optional caption printed under the panels on every page (sentence case; wrapped to the page width).
+#' @param letter_size,legal_size Page sizes of the rule, portrait (width, height) in inches.
 #' @return Invisibly, the [paginate_panels()] result (`pages`, `width`, `height`, `ncol`, `nrow`, `per_page`, `counts`).
 #' @export
 #' @examples
 #' \dontrun{
 #' umap_pages(panels, "figures/tnk_subtypes.pdf")
 #' }
-umap_pages <- function(plots, file, page_size = c(8.5, 11), landscape = TRUE, max_ncol = 3L, max_nrow = 2L,
-                       margin_w = 0.6, margin_h = 0.8, legend_w = 0, raster_dpi = 300, guides = "collect", caption = NULL) {
-  stopifnot(length(plots) > 0, length(page_size) == 2)
+umap_pages <- function(plots, file, page_size = NULL, landscape = TRUE, max_ncol = NULL, max_nrow = NULL,
+                       margin_w = 0.6, margin_h = 0.8, legend_w = 0, raster_dpi = 300, guides = "collect",
+                       max_col_excess = 1L, caption = NULL, letter_size = c(8.5, 11), legal_size = c(8.5, 14)) {
+  stopifnot(length(plots) > 0)
   need_pkgs("patchwork", "umap_pages")
   if (!is.null(raster_dpi)) need_pkgs("ggrastr", "umap_pages")
+  n <- length(plots)
+  # the rule: 5-6 panels on one legal page (2 x 3); otherwise letter pages of at most 2 x 2
+  one_legal <- n %in% 5:6
+  if (is.null(page_size)) page_size <- if (one_legal) legal_size else letter_size
+  if (is.null(max_ncol)) max_ncol <- if (one_legal) 3L else 2L
+  if (is.null(max_nrow)) max_nrow <- 2L
+  stopifnot(length(page_size) == 2)
   page_w <- if (landscape) max(page_size) else min(page_size)
   page_h <- if (landscape) min(page_size) else max(page_size)
-  n <- length(plots)
   n_pages <- ceiling(n / (max_ncol * max_nrow))
-  grid <- page_grid(ceiling(n / n_pages), max_ncol, max_nrow)
+  grid <- page_grid(ceiling(n / n_pages), max_ncol, max_nrow, max_col_excess)
   # caption: wrapped at ~13 characters per inch of page width, 0.17 in per line taken from the panels' height
   if (!is.null(caption)) caption <- paste(strwrap(caption, floor(13 * page_w)), collapse = "\n")
   cap_h <- if (is.null(caption)) 0 else 0.17 * (length(strsplit(caption, "\n")[[1]]) + 1)

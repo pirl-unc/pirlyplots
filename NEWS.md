@@ -1,9 +1,9 @@
 # pirlyplots (development version)
 
-* `umap_pages()` (new): figures of several embedding panels as one PDF of landscape pages, at most 2 rows x 3 columns
-  per page, panels spread evenly over the fewest pages (7 panels: 4 then 3 on a 2 x 2 grid), square panels sized to
-  the grid, every page at the full page size, an optional caption on every page, point layers rasterised with
-  ggrastr (new Suggests) (2026-12-10).
+* `umap_pages()` (new): figures of embedding panels as one PDF of landscape pages, layout chosen from the panel
+  count (up to 4: letter pages of at most 2 x 2, 3 panels on 2 x 2; 5-6: one legal page, 2 x 3; 7 or more: balanced
+  letter pages of at most 2 x 2), square panels sized to the grid, every page at the full page size, an optional
+  caption on every page, point layers rasterised with ggrastr (new Suggests) (2026-12-10, rule revised 2026-12-11).
 * `paginate_panels()` gains `max_ncol`, `max_nrow`, `balance` and `legend_w`, and returns `counts` (panels per page);
   defaults keep the old layout.
 

@@ -7,16 +7,19 @@
 umap_pages(
   plots,
   file,
-  page_size = c(8.5, 11),
+  page_size = NULL,
   landscape = TRUE,
-  max_ncol = 3L,
-  max_nrow = 2L,
+  max_ncol = NULL,
+  max_nrow = NULL,
   margin_w = 0.6,
   margin_h = 0.8,
   legend_w = 0,
   raster_dpi = 300,
   guides = "collect",
-  caption = NULL
+  max_col_excess = 1L,
+  caption = NULL,
+  letter_size = c(8.5, 11),
+  legal_size = c(8.5, 14)
 )
 }
 \arguments{
@@ -24,11 +27,11 @@ umap_pages(
 
 \item{file}{PDF path; every page goes into this one file.}
 
-\item{page_size}{Page size in inches, portrait (width, height).}
+\item{page_size}{Page size in inches, portrait (width, height); \code{NULL} follows the rule above.}
 
 \item{landscape}{Swap the page's width and height.}
 
-\item{max_ncol, max_nrow}{Most panel columns and rows per page.}
+\item{max_ncol, max_nrow}{Most panel columns and rows per page; \code{NULL} follows the rule above.}
 
 \item{margin_w, margin_h}{Space per panel for titles and axis labels, in inches.}
 
@@ -38,16 +41,25 @@ umap_pages(
 
 \item{guides}{Passed to \code{\link[patchwork:wrap_plots]{patchwork::wrap_plots()}}.}
 
+\item{max_col_excess}{Most columns beyond the row count in a page's grid (1: 3 panels go on 2 x 2, not 1 x 3).}
+
 \item{caption}{Optional caption printed under the panels on every page (sentence case; wrapped to the page width).}
+
+\item{letter_size, legal_size}{Page sizes of the rule, portrait (width, height) in inches.}
 }
 \value{
 Invisibly, the \code{\link[=paginate_panels]{paginate_panels()}} result (\code{pages}, \code{width}, \code{height}, \code{ncol}, \code{nrow}, \code{per_page}, \code{counts}).
 }
 \description{
-The lab's layout for figures of several embedding (UMAP) panels: at most \code{max_nrow} x \code{max_ncol} (2 x 3) panels
-per landscape page, panels spread evenly over the fewest pages that hold them (\code{\link[=paginate_panels]{paginate_panels()}} with
-\code{balance = TRUE}), square panels as large as the page allows for the grid chosen, every page saved at the full page size, and every point layer drawn as a
-raster image (\code{ggrastr::rasterise()}) so the PDF stays small while text, axes and legends stay vector.
+The lab's layout for figures of embedding (UMAP) panels, chosen from the number of panels:
+\itemize{
+\item up to 4 panels: letter landscape pages, at most 2 x 2 (3 panels on 2 x 2, never 1 x 3);
+\item 5 or 6 panels: one legal landscape page, 2 x 3;
+\item 7 or more: spread evenly over the fewest letter landscape pages of at most 2 x 2 (7: 4 then 3).
+Square panels as large as the page allows for the grid chosen, every page saved at the full page size, and every
+point layer drawn as a raster image (\code{ggrastr::rasterise()}) so the PDF stays small while text, axes and legends
+stay vector. \code{page_size}, \code{max_ncol} and \code{max_nrow} override the rule when given.
+}
 }
 \examples{
 \dontrun{
